@@ -1,7 +1,7 @@
 import { SliceApiError, codeForStatus, isApiErrorCode } from "./errors.js";
 import { parseServerTiming } from "./server-timing.js";
-import type { CasUploadResult, EvalRequest, SandboxResult } from "./types.js";
-import type { Backend, EvalCallOptions, EvalSandboxResult } from "./client.js";
+import type { CasUploadResult, EvalRequest, FunctionRunPage, KeptArtifact, KeptArtifactPage, SandboxResult } from "./types.js";
+import type { ArtifactListQuery, ArtifactsApi, Backend, EvalCallOptions, EvalSandboxResult, FunctionsApi, InvokeOptions, InvokeResult, RunLogQuery } from "./client.js";
 
 export const DEFAULT_BASE_URL = "https://api.slicevm.com";
 const MAX_RETRIES = 3;
@@ -40,6 +40,14 @@ async function toApiError(res: Response): Promise<SliceApiError> {
   return new SliceApiError(code, message, res.status, requestId);
 }
 
+/** Query string from the defined values of `q` (empty when none). */
+function qs(q: object): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null) p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
 // A loop instead of /\/+$/, which backtracks quadratically on long runs of slashes.
 function trimTrailingSlashes(url: string): string {
   let end = url.length;
@@ -56,18 +64,30 @@ export class RemoteBackend implements Backend {
   }
 
   async #post(path: string, body: string | Uint8Array | ArrayBuffer, contentType: string): Promise<Response> {
+    return this.#request("POST", path, body, contentType);
+  }
+
+  /** One API call with retries on 503 and on `429 rate_limited`; throws `SliceApiError` otherwise. */
+  async #request(
+    method: "GET" | "POST" | "DELETE",
+    path: string,
+    body?: string | Uint8Array | ArrayBuffer,
+    contentType?: string,
+    redirect: "follow" | "manual" = "follow",
+  ): Promise<Response> {
     const url = `${this.#config.baseUrl}${path}`;
     for (let attempt = 0; ; attempt++) {
       let res: Response;
       try {
         res = await fetch(url, {
-          method: "POST",
+          method,
           headers: {
             authorization: `Bearer ${this.#config.apiKey}`,
-            "content-type": contentType,
+            ...(contentType ? { "content-type": contentType } : {}),
             accept: "application/json",
           },
-          body,
+          ...(body !== undefined ? { body } : {}),
+          redirect,
           signal: AbortSignal.timeout(this.#config.timeoutMs),
         });
       } catch (err) {
@@ -90,10 +110,61 @@ export class RemoteBackend implements Backend {
         }
         throw err;
       }
-      if (!res.ok) throw await toApiError(res);
+      if (!res.ok && !(redirect === "manual" && res.status >= 300 && res.status < 400)) throw await toApiError(res);
       return res;
     }
   }
+
+  readonly remote: FunctionsApi & { artifacts: ArtifactsApi } = {
+    invoke: async (name: string, input?: unknown, options: InvokeOptions = {}): Promise<InvokeResult> => {
+      const payload: Record<string, unknown> = { input: input ?? null };
+      if (options.artifacts !== undefined) payload.artifacts = options.artifacts;
+      const res = await this.#post(`/v1/functions/${name}/invoke`, JSON.stringify(payload), "application/json");
+      const body = (await res.json()) as InvokeResult;
+      return { ...body, requestId: res.headers.get("x-slice-request-id"), serverTiming: parseServerTiming(res.headers.get("server-timing")) };
+    },
+    runs: async (name: string, query: RunLogQuery = {}): Promise<FunctionRunPage> => {
+      const res = await this.#request("GET", `/v1/functions/${name}/runs${qs(query)}`);
+      return (await res.json()) as FunctionRunPage;
+    },
+    artifacts: {
+      list: async (query: ArtifactListQuery = {}): Promise<KeptArtifactPage> => {
+        const res = await this.#request("GET", `/v1/artifacts${qs(query)}`);
+        return (await res.json()) as KeptArtifactPage;
+      },
+      listRun: async (runId: string): Promise<KeptArtifact[]> => {
+        const res = await this.#request("GET", `/v1/runs/${runId}/artifacts`);
+        return ((await res.json()) as KeptArtifactPage).artifacts;
+      },
+      download: async (id: string): Promise<Uint8Array> => {
+        // The API answers 302 to a signed storage link; fetch that without the API key.
+        const res = await this.#request("GET", `/v1/artifacts/${id}`, undefined, undefined, "manual");
+        const location = res.headers.get("location");
+        if (!location) throw new SliceApiError("internal", `no download link for ${id}`, res.status, res.headers.get("x-slice-request-id"));
+        let file: Response;
+        try {
+          file = await fetch(location, { signal: AbortSignal.timeout(this.#config.timeoutMs) });
+        } catch (err) {
+          throw new SliceApiError("network_error", `download of ${id} failed: ${(err as Error)?.message ?? err}`, 0, null, { cause: err });
+        }
+        if (!file.ok) throw new SliceApiError(file.status === 404 ? "not_found" : "internal", `download of ${id} returned HTTP ${file.status}`, file.status, null);
+        return new Uint8Array(await file.arrayBuffer());
+      },
+      delete: async (id: string): Promise<boolean> => {
+        try {
+          await this.#request("DELETE", `/v1/artifacts/${id}`);
+          return true;
+        } catch (err) {
+          if (err instanceof SliceApiError && err.code === "not_found") return false;
+          throw err;
+        }
+      },
+      deleteRun: async (runId: string): Promise<number> => {
+        const res = await this.#request("DELETE", `/v1/runs/${runId}/artifacts`);
+        return ((await res.json()) as { deleted: number }).deleted;
+      },
+    },
+  };
 
   async evalSandbox(code: string, options: EvalCallOptions = {}): Promise<EvalSandboxResult> {
     const { casDigest, ...sandboxOptions } = options;

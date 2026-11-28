@@ -61,6 +61,14 @@ try {
   [Artifacts](#artifacts)).
 - `uploadCas(bytes)` uploads a `.cas` bundle from `slice pack` (remote only,
   Pro and Scale plans) and returns `{ casDigest, bytes, modules }`.
+- `functions.invoke(name, input?, { artifacts? })` runs a function deployed in
+  the [console](https://slicevm.com/console/) and returns the eval result plus
+  `function: { name, version }` (remote only, console keys with
+  `functions:invoke` or `functions:invoke:<name>`).
+- `functions.runs(name, { limit?, before?, status?, via? })` reads the
+  function's run log (30 days, newest first) as `{ runs, next, retentionDays,
+  logInputs }`; pass `next` as `before` for the next page. Needs a key with
+  `runs:read` ("Read run logs and artifacts" in the console). Not charged.
 - `close()` stops the local child process. Safe to call more than once.
 - `parseServerTiming(header)` parses a `Server-Timing` header into
   `{ name, dur?, desc? }[]` (`dur` in milliseconds, per the W3C spec).
@@ -93,14 +101,35 @@ await saveArtifacts(res, "./out"); // writes ./out/report.csv
 - A file that holds an `auditEgress` secret is dropped, listed in
   `skippedArtifacts` with reason `auditedSecret` and named in
   `deniedCapabilities` as `artifact:<name>`. Symlinks are never followed.
-- Caps per run on Slice Cloud: Free 10 files, 1 MB each, 2 MB in total; Pro 20,
-  4 MB, 8 MB; Scale 50, 8 MB, 16 MB. A file over a cap is listed in
+- Caps per run on Slice Cloud: Free 20 files, 2 MB each, 4 MB in total; Pro 50,
+  8 MB, 16 MB; Scale 200, 16 MB, 32 MB. A file over a cap is listed in
   `skippedArtifacts` (`tooMany`, `tooLarge`, `overTotal`) and the run still
   succeeds. Locally the runtime's caps apply (64 files, 4 MB each, 16 MB).
 - `artifacts: false` (or `"none"`) turns it off for a call: `/artifacts` is
   then refused like any other path.
 - Helpers: `artifactBytes(a)` (Uint8Array), `artifactText(a)` (UTF-8) and
   `saveArtifacts(result, dir)`, which refuses names that would escape `dir`.
+
+#### Kept artifacts (Slice Cloud)
+
+With a console key, files are also kept for a while (Free 1 day, Pro 7, Scale
+30) and each entry carries `id`, `url` (a signed link valid 15 minutes),
+`urlExpiresAt` and `expiresAt`. `artifacts: "inline"` returns them without
+keeping, `"store"` fails the call when they cannot be kept, and
+`artifactsNotKept` says why files came back inline only (for example `quota`).
+Later, by run id (the call's `requestId`) or artifact id:
+
+```ts
+const res = await slice.evalSandbox(code);
+const files = await slice.artifacts.listRun(res.requestId!);
+const png = await slice.artifacts.download(files[0].id); // Uint8Array
+const { artifacts, nextBefore } = await slice.artifacts.list({ limit: 20 });
+await slice.artifacts.deleteRun(res.requestId!);
+```
+
+Listing and downloading need `artifacts:read`, deleting `artifacts:delete`
+(full access has both). `download` follows the API's redirect to the signed
+storage link without sending your key there. None of these calls is charged.
 
 A sandbox violation (fuel, memory, OCap, egress DLP) is not an exception: you get
 `ok: false` and `violation` set, exactly like the HTTP API's `200` response.

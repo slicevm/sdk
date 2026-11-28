@@ -25,10 +25,12 @@ export interface SandboxEvalOptions {
   checkpoints?: boolean;
   /**
    * Files the code writes under `/artifacts` come back in `result.artifacts` (runtime 0.15,
-   * gateway 0.7.0). Default `true` (same as `"inline"`); `false` or `"none"` leaves `/artifacts`
-   * unavailable, so writes there are refused like any other path.
+   * gateway 0.7.0). `true` (default) also keeps them on Slice Cloud when the key belongs to a
+   * console account (1, 7 or 30 days by plan); `"inline"` returns them without keeping;
+   * `"store"` must keep them (403 or 503 otherwise); `false` or `"none"` leaves `/artifacts`
+   * unavailable, so writes there are refused like any other path. Local mode: `true` or `false`.
    */
-  artifacts?: boolean | "inline" | "none";
+  artifacts?: boolean | "inline" | "store" | "none";
 }
 
 /** One file the run wrote under `/artifacts`. */
@@ -43,6 +45,80 @@ export interface Artifact {
   sha256: string;
   /** The bytes, Base64. */
   data: string;
+  /** Kept on Slice Cloud (gateway 0.8.0): the artifact id, `art_` plus 32 hex. */
+  id?: string;
+  /** Kept: a signed download link, valid until `urlExpiresAt` (15 minutes). */
+  url?: string;
+  urlExpiresAt?: string;
+  /** Kept: when the file is deleted. */
+  expiresAt?: string;
+}
+
+/** A kept artifact as listed by `slice.artifacts` (no bytes; fetch them with `download`). */
+export interface KeptArtifact {
+  id: string;
+  /** The request id of the run that wrote it (`requestId` of the call). */
+  runId: string;
+  /** `eval`, `fn:<name>` or `mcp:<server id>`. */
+  source: string;
+  name: string;
+  size: number;
+  contentType: string;
+  sha256: string;
+  createdAt: string;
+  expiresAt: string;
+  /** Signed download link, valid until `urlExpiresAt` (15 minutes). */
+  url: string;
+  urlExpiresAt: string;
+}
+
+/** One page of `slice.artifacts.list()`. */
+export interface KeptArtifactPage {
+  artifacts: KeptArtifact[];
+  /** Pass as `before` for the next page; `null` on the last one. */
+  nextBefore: string | null;
+}
+
+/** A file a logged run kept, as its run log row lists it. */
+export interface RunArtifact {
+  id: string;
+  name: string;
+  contentType: string;
+  size: number;
+  expiresAt: string;
+}
+
+/** One row of a function's run log (gateway 0.8.3). */
+export interface FunctionRun {
+  at: string;
+  /** The `requestId` of the call. */
+  runId: string;
+  version: number;
+  /** `http`, `console`, `mcp:<server id>` or `script:<server id>`. */
+  via: string;
+  /** The calling key's name. */
+  key: string;
+  ok: boolean;
+  /** True when a sandbox limit stopped the run. */
+  stopped: boolean;
+  ms: number;
+  vmMs: number;
+  fuel: number;
+  memKb: number;
+  /** First 1,000 characters of the error. */
+  error: string | null;
+  /** First 4 KB of the input, only when the function logs inputs. */
+  input: unknown;
+  artifacts: RunArtifact[];
+}
+
+/** One page of `slice.functions.runs()`. */
+export interface FunctionRunPage {
+  runs: FunctionRun[];
+  /** Pass as `before` for the next page; `null` on the last one. */
+  next: string | null;
+  retentionDays: number;
+  logInputs: boolean;
 }
 
 /** Why a file under `/artifacts` was not returned. */
@@ -99,6 +175,8 @@ export interface SandboxResult {
   artifacts?: Artifact[];
   /** Files under `/artifacts` that were not returned (over a cap, a symlink, an audited secret). */
   skippedArtifacts?: SkippedArtifact[];
+  /** Why the files came back inline only and were not kept (for example `quota`). */
+  artifactsNotKept?: string;
 }
 
 export type ApiErrorCode =

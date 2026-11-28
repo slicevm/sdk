@@ -218,3 +218,72 @@ test("artifacts: the option is sent and inline files decode", async () => {
   assert.equal(artifactBytes(res.artifacts[0]).length, 8);
   assert.deepEqual(res.skippedArtifacts, [{ path: "big.bin", reason: "tooLarge" }]);
 });
+
+test("functions.invoke posts the input and returns the result with the function", async () => {
+  responses.push(json(200, { ...RESULT, function: { name: "hello", version: 3 } }, { "x-slice-request-id": "req_fn" }));
+  const slice = createSlice({ apiKey: "k", baseUrl: "https://api.example.test" });
+  const res = await slice.functions.invoke("hello", { who: "ada" }, { artifacts: "inline" });
+  assert.equal(calls[0].url, "https://api.example.test/v1/functions/hello/invoke");
+  assert.equal(calls[0].init.method, "POST");
+  assert.deepEqual(JSON.parse(calls[0].init.body), { input: { who: "ada" }, artifacts: "inline" });
+  assert.deepEqual(res.function, { name: "hello", version: 3 });
+  assert.equal(res.requestId, "req_fn");
+  responses.push(json(200, { ...RESULT, function: { name: "hello", version: 3 } }));
+  await slice.functions.invoke("hello");
+  assert.deepEqual(JSON.parse(calls[1].init.body), { input: null });
+  await assert.rejects(slice.functions.invoke("Bad Name"), (e) => e instanceof SliceApiError && e.code === "bad_request");
+  assert.equal(calls.length, 2, "invalid names never reach the API");
+});
+
+test("functions.runs reads the run log with filters", async () => {
+  const page = { runs: [{ at: "2026-11-28T10:00:00.000Z", runId: "req_1", version: 1, via: "http", key: "ci", ok: true, stopped: false, ms: 3, vmMs: 1, fuel: 10, memKb: 64, error: null, input: null, artifacts: [] }], next: "1.2", retentionDays: 30, logInputs: false };
+  responses.push(json(200, page));
+  const slice = createSlice({ apiKey: "k", baseUrl: "https://api.example.test" });
+  const res = await slice.functions.runs("hello", { status: "failed", limit: 5, before: undefined });
+  assert.equal(calls[0].url, "https://api.example.test/v1/functions/hello/runs?status=failed&limit=5");
+  assert.equal(calls[0].init.method, "GET");
+  assert.equal(calls[0].init.body, undefined);
+  assert.deepEqual(res, page);
+  responses.push(json(403, { error: { code: "forbidden", message: "this key does not have the runs:read scope" } }));
+  await assert.rejects(slice.functions.runs("hello"), (e) => e.code === "forbidden" && /runs:read/.test(e.message));
+});
+
+test("artifacts: list, listRun, download through the signed link, delete", async () => {
+  const kept = { id: "art_" + "a".repeat(32), runId: "req_1", source: "eval", name: "chart.png", size: 4, contentType: "image/png", sha256: "x", createdAt: "t", expiresAt: "t", url: "https://r2.example.test/o", urlExpiresAt: "t" };
+  const slice = createSlice({ apiKey: "k", baseUrl: "https://api.example.test" });
+
+  responses.push(json(200, { artifacts: [kept], nextBefore: "2026-11-28T10:00:00Z" }));
+  const page = await slice.artifacts.list({ runId: "req_1", limit: 10 });
+  assert.equal(calls[0].url, "https://api.example.test/v1/artifacts?runId=req_1&limit=10");
+  assert.equal(page.nextBefore, "2026-11-28T10:00:00Z");
+
+  responses.push(json(200, { artifacts: [kept], nextBefore: null }));
+  assert.deepEqual(await slice.artifacts.listRun("req_1"), [kept]);
+  assert.equal(calls[1].url, "https://api.example.test/v1/runs/req_1/artifacts");
+
+  responses.push(new Response(null, { status: 302, headers: { location: "https://r2.example.test/signed?sig=1" } }));
+  responses.push(new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 }));
+  const bytes = await slice.artifacts.download(kept.id);
+  assert.deepEqual([...bytes], [1, 2, 3, 4]);
+  assert.equal(calls[2].init.redirect, "manual");
+  assert.equal(calls[3].url, "https://r2.example.test/signed?sig=1");
+  assert.equal(calls[3].init.headers, undefined, "the API key never goes to the storage host");
+
+  responses.push(json(200, { deleted: 1 }));
+  assert.equal(await slice.artifacts.delete(kept.id), true);
+  assert.equal(calls[4].init.method, "DELETE");
+  responses.push(json(404, { error: { code: "not_found", message: "no such artifact" } }));
+  assert.equal(await slice.artifacts.delete(kept.id), false);
+  responses.push(json(200, { deleted: 2 }));
+  assert.equal(await slice.artifacts.deleteRun("req_1"), 2);
+  assert.equal(calls[6].url, "https://api.example.test/v1/runs/req_1/artifacts");
+
+  await assert.rejects(slice.artifacts.listRun("../x"), (e) => e.code === "bad_request");
+});
+
+test("functions and artifacts need remote mode", async () => {
+  const slice = createSlice({ local: true, binaryPath: "unused" });
+  await assert.rejects(slice.functions.runs("hello"), (e) => e.code === "unsupported" && /Slice Cloud/.test(e.message));
+  await assert.rejects(slice.artifacts.list(), (e) => e.code === "unsupported");
+  await slice.close();
+});

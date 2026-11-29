@@ -17,6 +17,7 @@ packages/cli/                     optionalDependencies on every cli-* at the exa
 packages/mcp/                     local: execs `slice mcp`, implements --audit-egress=auto by reading .env;
                                   cloud (SLICE_API_KEY set): stdio bridge to https://api.slicevm.com/mcp
 packages/sdk/                     zero runtime deps; local mode spawns `slice mcp`, remote mode calls api.slicevm.com
+packages/ai-sdk/                  AI SDK tool (executeCode) on @slicevm/sdk at the exact same version; peer ai ^7
 ```
 
 The `cli-*` packages are deliberately not npm workspaces: their `os`/`cpu` fields would make
@@ -72,6 +73,10 @@ release tag `v<version>`. So the version bump comes first.
   by hand from the runtime's `slice-macos-x86_64.tar.gz` (SHA-256 checked), packed with the
   binary at mode 0755 (a tarball packed on Windows loses the executable bit), then trusted.
   `@slicevm/cli` lists it from the next release (0.15.1); CI builds it on `macos-15-intel`.
+- `@slicevm/ai-sdk` was added after 0.15.1. It has no binary and depends on `@slicevm/sdk` at the
+  same version, so its 0.15.1 can be published by hand once from `main` (`npm run build -w
+  packages/ai-sdk`, then `npm publish ./packages/ai-sdk --access public` with 2FA), then trusted
+  as above. Releases publish it after `@slicevm/sdk`.
 - The `npm` environment requires a maintainer's approval and only deploys from `main`.
 
 ## macOS signing

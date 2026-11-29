@@ -135,8 +135,9 @@ jobs:
       - name: Pack
         run: |
           mkdir -p npm-dist
-          # Publish order: platform packages first so the wrapper's optionalDependencies resolve.
-          for p in packages/cli-* packages/cli packages/mcp packages/sdk; do
+          # Publish order: platform packages first so the wrapper's optionalDependencies resolve,
+          # and the SDK before @slicevm/ai-sdk, which depends on it.
+          for p in packages/cli-* packages/cli packages/mcp packages/sdk packages/ai-sdk; do
             npm pack "./$p" --pack-destination npm-dist --json | node -e 'for (const x of JSON.parse(require("fs").readFileSync(0))) console.log(x.filename)' >> npm-dist/order.txt
           done
           cat npm-dist/order.txt

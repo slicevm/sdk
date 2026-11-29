@@ -37,6 +37,7 @@ This repository holds the npm packages that put it in your hands:
 | :--- | :--- |
 | [`@slicevm/mcp`](packages/mcp) | Give Claude, Cursor, VS Code or any MCP client a safe place to run code. |
 | [`@slicevm/sdk`](packages/sdk) | Run untrusted code from your Node.js or TypeScript app. Zero dependencies. |
+| [`@slicevm/ai-sdk`](packages/ai-sdk) | A code execution tool for the [AI SDK](https://ai-sdk.dev): models run code in a sandbox. |
 | [`@slicevm/cli`](packages/cli) | The `slice` runtime itself: run, pack and serve TypeScript. No Rust toolchain. |
 
 ## Why Slice
@@ -122,6 +123,26 @@ console.log(bad.ok, bad.violation); // false, a WallClockExceeded trap after 300
 
 Options, errors, retries and local-mode details: [`@slicevm/sdk`](packages/sdk) and the
 [SDK docs](https://slicevm.com/docs/cloud/sdk/).
+
+### For AI SDK agents: the code execution tool
+
+```sh
+npm i @slicevm/ai-sdk ai
+```
+
+```ts
+import { generateText, isStepCount } from "ai";
+import { executeCode } from "@slicevm/ai-sdk";
+
+const { text } = await generateText({
+  model: "anthropic/claude-sonnet-5.5",
+  tools: { executeCode: executeCode() },
+  stopWhen: isStepCount(5),
+  prompt: "What is the 50th Fibonacci number? Compute it.",
+});
+```
+
+Limits, network grants, files and images back to the model: [`@slicevm/ai-sdk`](packages/ai-sdk).
 
 ### For running TypeScript: the CLI
 

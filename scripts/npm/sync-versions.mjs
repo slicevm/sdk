@@ -9,6 +9,7 @@
 //   @slicevm/cli optionalDependencies -> exact version (binaries must match the wrapper)
 //   @slicevm/mcp dependency on @slicevm/cli -> exact version
 //   @slicevm/sdk optional peer on @slicevm/cli -> ^version
+//   @slicevm/ai-sdk dependency on @slicevm/sdk -> exact version
 //   packages/mcp/server.json (MCP Registry entry) -> version and its npm package version;
 //   its name must equal @slicevm/mcp's mcpName (the registry checks the published package)
 import { join } from "node:path";
@@ -23,6 +24,7 @@ const paths = [
   join(packagesDir, "cli", "package.json"),
   join(packagesDir, "mcp", "package.json"),
   join(packagesDir, "sdk", "package.json"),
+  join(packagesDir, "ai-sdk", "package.json"),
   ...manifest.targets.map((t) => join(t.dir, "package.json")),
 ];
 
@@ -33,6 +35,7 @@ if (args.check) {
     versions.set(pkg.name, pkg.version);
     for (const [name, range] of Object.entries(pkg.optionalDependencies ?? {})) versions.set(`${pkg.name} -> ${name}`, range);
     if (pkg.dependencies?.["@slicevm/cli"]) versions.set(`${pkg.name} -> @slicevm/cli`, pkg.dependencies["@slicevm/cli"]);
+    if (pkg.dependencies?.["@slicevm/sdk"]) versions.set(`${pkg.name} -> @slicevm/sdk`, pkg.dependencies["@slicevm/sdk"]);
   }
   const server = await readJson(serverJson);
   versions.set(`server.json ${server.name}`, server.version);
@@ -65,6 +68,7 @@ for (const p of paths) {
     pkg.optionalDependencies = Object.fromEntries(manifest.targets.map((t) => [t.packageName, version]));
   }
   if (pkg.dependencies?.["@slicevm/cli"]) pkg.dependencies["@slicevm/cli"] = version;
+  if (pkg.dependencies?.["@slicevm/sdk"]) pkg.dependencies["@slicevm/sdk"] = version;
   if (pkg.peerDependencies?.["@slicevm/cli"]) pkg.peerDependencies["@slicevm/cli"] = `^${version}`;
   await writeJson(p, pkg);
   console.log(`${pkg.name} -> ${version}`);

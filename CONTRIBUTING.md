@@ -8,6 +8,7 @@ build and test it, and how changes get merged.
 | Path | Package | What it is |
 | :--- | :--- | :--- |
 | [`packages/sdk`](packages/sdk) | `@slicevm/sdk` | TypeScript client: local mode runs the `slice` binary, cloud mode calls `api.slicevm.com`. |
+| [`packages/ai-sdk`](packages/ai-sdk) | `@slicevm/ai-sdk` | AI SDK code execution tool built on `@slicevm/sdk`. |
 | [`packages/mcp`](packages/mcp) | `@slicevm/mcp` | MCP server: local `slice mcp`, or a bridge to the hosted endpoint. |
 | [`packages/cli`](packages/cli) | `@slicevm/cli` | The `slice` command and the binary resolver the other packages use. |
 | `packages/cli-<target>` | `@slicevm/cli-<target>` | Prebuilt binaries, generated from [`packages/platforms.json`](packages/platforms.json). |

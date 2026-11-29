@@ -149,7 +149,7 @@ test("local runtime: network is refused and reported", { skip: !haveBinary && "n
       { toolCallId: "1", messages: [] },
     );
     assert.equal(out.result, "ERR_SLICE_NET_DENIED");
-    assert.ok(out.deniedCapabilities?.some((d) => d.includes("example.com")), JSON.stringify(out));
+    assert.deepEqual(out.deniedCapabilities, ["lacks outbound network authority for host 'example.com:443'"]);
   } finally {
     await client.close();
   }

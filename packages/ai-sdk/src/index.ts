@@ -1,0 +1,171 @@
+// AI SDK tools for Slice: let a model run JavaScript or TypeScript in a Slice sandbox,
+// locally through the slice binary or on Slice Cloud.
+import { jsonSchema, tool, type Tool } from "ai";
+import {
+  createSlice,
+  type Artifact,
+  type CreateSliceOptions,
+  type SandboxEvalOptions,
+  type SkippedArtifact,
+  type SliceClient,
+} from "@slicevm/sdk";
+
+export interface ExecuteCodeOptions
+  extends Pick<
+    SandboxEvalOptions,
+    "fuel" | "memoryKb" | "timeoutMs" | "allowNet" | "auditEgress" | "deterministicSeed" | "artifacts"
+  > {
+  /**
+   * A client from `createSlice()`, to share one between tools or close it yourself.
+   * Without it the tool creates one on first use from `apiKey`, `baseUrl` and `local`:
+   * Slice Cloud when an API key is given or `SLICE_API_KEY` is set, otherwise local mode.
+   */
+  client?: SliceClient;
+  apiKey?: CreateSliceOptions["apiKey"];
+  baseUrl?: CreateSliceOptions["baseUrl"];
+  local?: CreateSliceOptions["local"];
+  /** Replaces the tool description the model sees. */
+  description?: string;
+  /** Send image files the code writes under /artifacts to the model as images. Default true. */
+  imagesToModel?: boolean;
+  /** Longest stdout, in characters, sent to the model; the rest is cut. Default 20,000. */
+  maxOutputChars?: number;
+}
+
+export interface ExecuteCodeInput {
+  code: string;
+}
+
+/** A file the code wrote under /artifacts. `data` is Base64 and is not sent to the model. */
+export type ExecuteCodeArtifact = Pick<Artifact, "name" | "size" | "contentType" | "sha256" | "data" | "url">;
+
+export interface ExecuteCodeOutput {
+  ok: boolean;
+  /** The value of a top-level `return` or of the last expression. */
+  result: unknown;
+  /** Console output, one entry per line. */
+  stdout: string[];
+  /** Why the run stopped: an uncaught error or a sandbox limit (fuel, memory, time, capability). */
+  error: string | null;
+  exitCode?: number;
+  /** Network, file, subprocess or environment access the sandbox refused. */
+  deniedCapabilities?: string[];
+  artifacts: ExecuteCodeArtifact[];
+  skippedArtifacts?: SkippedArtifact[];
+  /** The run's request id on Slice Cloud. */
+  runId?: string;
+}
+
+const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
+function defaultDescription(allowNet: string[] | undefined): string {
+  const net = allowNet?.length
+    ? `Network access is limited to ${allowNet.join(", ")}.`
+    : "There is no network access.";
+  return [
+    "Run JavaScript or TypeScript in an isolated Slice sandbox and get the result.",
+    "The result is the value of a top-level return statement or of the last expression (for example return await main();).",
+    "console.log output is captured. Each call starts from a clean state.",
+    `${net} There is no file system, environment or subprocess access, except that files written under /artifacts with node:fs (charts, CSV, reports) are returned.`,
+    "Use it for calculations, data processing and anything that needs exact answers.",
+  ].join(" ");
+}
+
+/**
+ * An AI SDK tool that runs model-written JavaScript or TypeScript in a Slice sandbox.
+ *
+ * ```ts
+ * const { text } = await generateText({
+ *   model,
+ *   tools: { executeCode: executeCode() },
+ *   stopWhen: isStepCount(5),
+ *   prompt: "What is the 50th Fibonacci number?",
+ * });
+ * ```
+ */
+export function executeCode(options: ExecuteCodeOptions = {}): Tool<ExecuteCodeInput, ExecuteCodeOutput> {
+  const {
+    client,
+    apiKey,
+    baseUrl,
+    local,
+    description,
+    imagesToModel = true,
+    maxOutputChars = 20_000,
+    ...evalOptions
+  } = options;
+
+  let slice: SliceClient | undefined = client;
+  const getClient = (): SliceClient => {
+    if (!slice) {
+      const clientOptions: CreateSliceOptions = {};
+      if (apiKey !== undefined) clientOptions.apiKey = apiKey;
+      if (baseUrl !== undefined) clientOptions.baseUrl = baseUrl;
+      if (local !== undefined) clientOptions.local = local;
+      slice = createSlice(clientOptions);
+    }
+    return slice;
+  };
+
+  return tool({
+    description: description ?? defaultDescription(evalOptions.allowNet),
+    inputSchema: jsonSchema<ExecuteCodeInput>({
+      type: "object",
+      properties: {
+        code: { type: "string", description: "JavaScript or TypeScript source, at most 64 KB." },
+      },
+      required: ["code"],
+      additionalProperties: false,
+    }),
+    async execute({ code }): Promise<ExecuteCodeOutput> {
+      const res = await getClient().evalSandbox(code, evalOptions);
+      const out: ExecuteCodeOutput = {
+        ok: res.ok,
+        result: res.result,
+        stdout: res.stdout,
+        error: res.violation,
+        artifacts: (res.artifacts ?? []).map(({ name, size, contentType, sha256, data, url }) =>
+          url ? { name, size, contentType, sha256, data, url } : { name, size, contentType, sha256, data },
+        ),
+      };
+      if (res.exitCode !== undefined) out.exitCode = res.exitCode;
+      if (res.deniedCapabilities?.length) out.deniedCapabilities = res.deniedCapabilities;
+      if (res.skippedArtifacts?.length) out.skippedArtifacts = res.skippedArtifacts;
+      if (res.requestId) out.runId = res.requestId;
+      return out;
+    },
+    toModelOutput({ output }) {
+      return { type: "content", value: modelContent(output, imagesToModel, maxOutputChars) };
+    },
+  });
+}
+
+type ContentPart =
+  | { type: "text"; text: string }
+  | { type: "file"; mediaType: string; filename: string; data: { type: "data"; data: string } };
+
+/** What the model sees: the run as JSON without file bytes, then image files as images. */
+export function modelContent(output: ExecuteCodeOutput, imagesToModel = true, maxOutputChars = 20_000): ContentPart[] {
+  let stdout = output.stdout.join("\n");
+  if (stdout.length > maxOutputChars) {
+    stdout = `${stdout.slice(0, maxOutputChars)}\n[${stdout.length - maxOutputChars} more characters cut]`;
+  }
+  const summary: Record<string, unknown> = { ok: output.ok, result: output.result, stdout };
+  if (output.error) summary.error = output.error;
+  if (output.exitCode !== undefined) summary.exitCode = output.exitCode;
+  if (output.deniedCapabilities) summary.deniedCapabilities = output.deniedCapabilities;
+  if (output.artifacts.length) {
+    summary.files = output.artifacts.map(({ name, size, contentType }) => ({ name, size, contentType }));
+  }
+  if (output.skippedArtifacts) summary.skippedFiles = output.skippedArtifacts;
+
+  const parts: ContentPart[] = [{ type: "text", text: JSON.stringify(summary) }];
+  if (imagesToModel) {
+    for (const a of output.artifacts) {
+      if (IMAGE_TYPES.has(a.contentType)) {
+        parts.push({ type: "file", mediaType: a.contentType, filename: a.name, data: { type: "data", data: a.data } });
+      }
+    }
+  }
+  return parts;
+}

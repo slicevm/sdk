@@ -8,6 +8,7 @@ build and test it, and how changes get merged.
 | Path | Package | What it is |
 | :--- | :--- | :--- |
 | [`packages/sdk`](packages/sdk) | `@slicevm/sdk` | TypeScript client: local mode runs the `slice` binary, cloud mode calls `api.slicevm.com`. |
+| [`packages/ai-sdk`](packages/ai-sdk) | `@slicevm/ai-sdk` | AI SDK code execution tool built on `@slicevm/sdk`. |
 | [`packages/mcp`](packages/mcp) | `@slicevm/mcp` | MCP server: local `slice mcp`, or a bridge to the hosted endpoint. |
 | [`packages/cli`](packages/cli) | `@slicevm/cli` | The `slice` command and the binary resolver the other packages use. |
 | `packages/cli-<target>` | `@slicevm/cli-<target>` | Prebuilt binaries, generated from [`packages/platforms.json`](packages/platforms.json). |
@@ -18,7 +19,7 @@ The runtime itself (the `slice` binary, the sandbox, fuel and memory metering) i
 
 ## Setup
 
-You need Node.js 18 or newer. For the local-mode tests, also a `slice` binary: either clone the
+You need Node.js 22 or newer. For the local-mode tests, also a `slice` binary: either clone the
 runtime next to this repository and build it, or point `SLICE_TEST_BINARY` at any binary.
 
 ```text
@@ -32,6 +33,10 @@ npm run build
 npm test                                   # local-mode tests skip without a binary
 SLICE_TEST_BINARY=/path/to/slice npm test
 ```
+
+`@slicevm/ai-sdk` also has a live check with a real model, for changes to the tool's description
+or output: `AI_GATEWAY_API_KEY=... node packages/ai-sdk/examples/live-check.mjs` (options in the
+file).
 
 ## Before you open a pull request
 

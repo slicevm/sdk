@@ -9,11 +9,15 @@
 //   @slicevm/cli optionalDependencies -> exact version (binaries must match the wrapper)
 //   @slicevm/mcp dependency on @slicevm/cli -> exact version
 //   @slicevm/sdk optional peer on @slicevm/cli -> ^version
+//   packages/mcp/server.json (MCP Registry entry) -> version and its npm package version;
+//   its name must equal @slicevm/mcp's mcpName (the registry checks the published package)
 import { join } from "node:path";
 import { loadManifest, packagesDir, parseArgs, readJson, writeJson } from "./lib.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const manifest = await loadManifest();
+
+const serverJson = join(packagesDir, "mcp", "server.json");
 
 const paths = [
   join(packagesDir, "cli", "package.json"),
@@ -29,6 +33,14 @@ if (args.check) {
     versions.set(pkg.name, pkg.version);
     for (const [name, range] of Object.entries(pkg.optionalDependencies ?? {})) versions.set(`${pkg.name} -> ${name}`, range);
     if (pkg.dependencies?.["@slicevm/cli"]) versions.set(`${pkg.name} -> @slicevm/cli`, pkg.dependencies["@slicevm/cli"]);
+  }
+  const server = await readJson(serverJson);
+  versions.set(`server.json ${server.name}`, server.version);
+  for (const p of server.packages ?? []) versions.set(`server.json -> ${p.identifier}`, p.version);
+  const mcp = await readJson(join(packagesDir, "mcp", "package.json"));
+  if (mcp.mcpName !== server.name) {
+    console.error(`@slicevm/mcp mcpName (${mcp.mcpName}) must equal server.json name (${server.name})`);
+    process.exit(1);
   }
   const distinct = new Set(versions.values());
   for (const [k, v] of versions) console.log(`${k}: ${v}`);
@@ -57,3 +69,9 @@ for (const p of paths) {
   await writeJson(p, pkg);
   console.log(`${pkg.name} -> ${version}`);
 }
+
+const server = await readJson(serverJson);
+server.version = version;
+for (const p of server.packages ?? []) p.version = version;
+await writeJson(serverJson, server);
+console.log(`server.json ${server.name} -> ${version}`);

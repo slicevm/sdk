@@ -1,0 +1,62 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.slicevm/mcp",
+  "title": "Slice",
+  "description": "Sandboxed TypeScript and JavaScript for AI agents: run locally with npx or hosted on Slice Cloud.",
+  "websiteUrl": "https://slicevm.com/docs/cloud/mcp/",
+  "repository": {
+    "url": "https://github.com/slicevm/sdk",
+    "source": "github",
+    "subfolder": "packages/mcp"
+  },
+  "icons": [
+    {
+      "src": "https://slicevm.com/favicon.svg",
+      "mimeType": "image/svg+xml"
+    },
+    {
+      "src": "https://slicevm.com/apple-touch-icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "180x180"
+      ]
+    }
+  ],
+  "version": "0.15.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@slicevm/mcp",
+      "version": "0.15.1",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "SLICE_API_KEY",
+          "description": "Slice Cloud API key (slicevm.com/console). Without it the server runs code locally.",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string"
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.slicevm.com/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer followed by a Slice Cloud API key with eval access, from slicevm.com/console",
+          "isRequired": true,
+          "isSecret": true,
+          "placeholder": "Bearer slice_live_..."
+        }
+      ]
+    }
+  ]
+}

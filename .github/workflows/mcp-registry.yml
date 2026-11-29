@@ -1,0 +1,85 @@
+name: mcp-registry
+
+# Publishes packages/mcp/server.json to the official MCP Registry (registry.modelcontextprotocol.io)
+# as io.github.slicevm/mcp, authenticated with GitHub OIDC (no token stored).
+#
+# - release.yml calls it after a normal (not staged) publish, so each npm release is listed.
+#   The registry checks that @slicevm/mcp@<version> on npm has "mcpName": "io.github.slicevm/mcp".
+# - After a staged release, run it by hand once the packages are approved on npmjs.com.
+# - remote_only lists just the hosted endpoint (api.slicevm.com/mcp), for a version whose npm
+#   package predates mcpName (0.15.1).
+# - On pull requests that change server.json it only validates.
+#
+# A registry version is immutable: publishing an existing version is reported and skipped.
+
+on:
+  pull_request:
+    paths: ["packages/mcp/server.json", ".github/workflows/mcp-registry.yml"]
+  workflow_dispatch:
+    inputs:
+      remote_only:
+        description: "List only the hosted endpoint, without the npm package"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      remote_only:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Pinned by version and hash. To update: take the new release's line for
+# mcp-publisher_linux_amd64.tar.gz from registry_<version>_checksums.txt on its release page.
+# (Only GitHub-owned actions are allowed in this repository, so no cosign action.)
+env:
+  MCP_PUBLISHER_VERSION: v1.8.21
+  MCP_PUBLISHER_SHA256: ca2e5b24e8fc2718be4bb58ab086b39b7d60c79840c24b2057bc3f36d6ab2a59
+
+jobs:
+  registry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # mcp-publisher login github-oidc
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download and verify mcp-publisher
+        run: |
+          f=mcp-publisher_linux_amd64.tar.gz
+          curl -fsSLO "https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION/$f"
+          echo "$MCP_PUBLISHER_SHA256  $f" | sha256sum -c -
+          tar xzf "$f" mcp-publisher
+          ./mcp-publisher --version || true
+
+      - name: Prepare and validate server.json
+        env:
+          REMOTE_ONLY: ${{ inputs.remote_only }}
+        run: |
+          if [ "$REMOTE_ONLY" = "true" ]; then
+            jq 'del(.packages)' packages/mcp/server.json > server.json
+          else
+            cp packages/mcp/server.json server.json
+          fi
+          jq -r '"\(.name)@\(.version): \(.packages // [] | length) package(s), \(.remotes // [] | length) remote(s)"' server.json
+          ./mcp-publisher validate server.json
+
+      - name: Publish
+        if: github.event_name != 'pull_request'
+        run: |
+          ./mcp-publisher login github-oidc
+          # npm can take a minute to serve a version right after release; retry those.
+          for attempt in 1 2 3 4 5; do
+            if out="$(./mcp-publisher publish server.json 2>&1)"; then echo "$out"; exit 0; fi
+            echo "$out"
+            if echo "$out" | grep -qi "already exists"; then echo "this version is already in the registry"; exit 0; fi
+            echo "$out" | grep -qiE "404|not found" || exit 1
+            echo "attempt $attempt: package not on npm yet, retrying in 30 s"
+            sleep 30
+          done
+          exit 1

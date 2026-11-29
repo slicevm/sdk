@@ -90,12 +90,6 @@ for (const r of steps.flatMap((s) => s.toolResults)) {
 On Slice Cloud with a console key, files are also kept for 1, 7 or 30 days by plan, and each
 entry has a signed `url`.
 
-## Live check
-
-With an [AI Gateway](https://vercel.com/ai-gateway) key, `node packages/ai-sdk/examples/live-check.mjs`
-from the repository root asks a real model a question it answers by running code (see the file
-for options).
-
 ## Docs
 
 [slicevm.com/docs/integrations/ai-sdk](https://slicevm.com/docs/integrations/ai-sdk/)

@@ -1,0 +1,68 @@
+name: published-smoke
+
+# Installs the published npm packages on every supported platform and runs them,
+# the way a user would with npx. Run it after each release (Actions, published-smoke,
+# Run workflow) or by opening a pull request that changes this file.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Package version to test (default: latest on npm)"
+        required: false
+        default: latest
+  pull_request:
+    paths: [".github/workflows/published-smoke.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # linux-x64-gnu, darwin-arm64, darwin-x64, win32-x64-msvc (packages/platforms.json)
+        os: [ubuntu-24.04, macos-15, macos-15-intel, windows-2025]
+    defaults:
+      run:
+        shell: bash
+    env:
+      V: ${{ inputs.version || 'latest' }}
+      HAS_SLICE_KEY: ${{ secrets.SLICE_API_KEY != '' }}
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Resolve version
+        run: |
+          v="$(npm view "@slicevm/cli@$V" version)"
+          echo "V=$v" >> "$GITHUB_ENV"
+          echo "testing @slicevm/cli and @slicevm/mcp $v on $RUNNER_OS $RUNNER_ARCH"
+
+      - name: npx @slicevm/cli --version
+        run: |
+          out="$(npx -y "@slicevm/cli@$V" --version)"
+          echo "$out"
+          echo "$out" | grep -q "$V"
+
+      - name: npx @slicevm/cli run
+        run: |
+          mkdir -p smoke && cd smoke
+          printf 'const xs: number[] = [1, 2, 3];\nconsole.log("sum", xs.reduce((a, b) => a + b, 0));\n' > app.ts
+          out="$(npx -y "@slicevm/cli@$V" run app.ts)"
+          echo "$out"
+          echo "$out" | grep -q "sum 6"
+
+      - name: npx @slicevm/mcp --local --smoke-test
+        run: npx -y "@slicevm/mcp@$V" --local --smoke-test
+
+      - name: npx @slicevm/mcp --smoke-test (cloud, only with the SLICE_API_KEY secret)
+        if: env.HAS_SLICE_KEY == 'true'
+        env:
+          SLICE_API_KEY: ${{ secrets.SLICE_API_KEY }}
+        run: npx -y "@slicevm/mcp@$V" --smoke-test

@@ -22,13 +22,13 @@
       ]
     }
   ],
-  "version": "0.15.1",
+  "version": "0.15.2",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@slicevm/mcp",
-      "version": "0.15.1",
+      "version": "0.15.2",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

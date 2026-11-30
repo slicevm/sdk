@@ -39,6 +39,7 @@ This repository holds the npm packages that put it in your hands:
 | [`@slicevm/sdk`](packages/sdk) | Run untrusted code from your Node.js or TypeScript app. Zero dependencies. |
 | [`@slicevm/ai-sdk`](packages/ai-sdk) | A code execution tool for the [AI SDK](https://ai-sdk.dev): models run code in a sandbox. |
 | [`@slicevm/langchain`](packages/langchain) | The same tool for [LangChain.js](https://docs.langchain.com/oss/javascript/langchain/overview) and LangGraph agents. |
+| [`@slicevm/mastra`](packages/mastra) | The same tool for [Mastra](https://mastra.ai) agents. |
 | [`@slicevm/cli`](packages/cli) | The `slice` runtime itself: run, pack and serve TypeScript. No Rust toolchain. |
 
 ## Why Slice
@@ -162,6 +163,27 @@ const agent = createAgent({
 ```
 
 Options and the full result (files included) as the ToolMessage artifact: [`@slicevm/langchain`](packages/langchain).
+
+### For Mastra agents: the executeCode tool
+
+```sh
+npm i @slicevm/mastra @mastra/core zod
+```
+
+```ts
+import { Agent } from "@mastra/core/agent";
+import { executeCode } from "@slicevm/mastra";
+
+const agent = new Agent({
+  id: "analyst",
+  name: "Analyst",
+  instructions: "Use execute_code for calculations.",
+  model: "openai/gpt-5-mini",
+  tools: { executeCode: executeCode() },
+});
+```
+
+Options, files and why it is a tool rather than a workspace sandbox: [`@slicevm/mastra`](packages/mastra).
 
 ### For running TypeScript: the CLI
 

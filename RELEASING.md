@@ -19,6 +19,7 @@ packages/mcp/                     local: execs `slice mcp`, implements --audit-e
 packages/sdk/                     zero runtime deps; local mode spawns `slice mcp`, remote mode calls api.slicevm.com
 packages/ai-sdk/                  AI SDK tool (executeCode) on @slicevm/sdk at the exact same version; peer ai ^7
 packages/langchain/               LangChain.js tool (SliceSandbox) on @slicevm/sdk at the exact same version; peer @langchain/core ^1
+packages/mastra/                  Mastra tool (executeCode) on @slicevm/sdk at the exact same version; peers @mastra/core ^1, zod
 ```
 
 The `cli-*` packages are deliberately not npm workspaces: their `os`/`cpu` fields would make
@@ -82,6 +83,9 @@ release tag `v<version>`. So the version bump comes first.
 - `@slicevm/langchain` was added after 0.15.1 the same way: publish its 0.15.1 by hand once from
   `main` (`npm run build -w packages/langchain`, then `npm publish ./packages/langchain --access
   public` with 2FA), then trust it. Releases publish it after `@slicevm/sdk`.
+- `@slicevm/mastra` was added after 0.15.1 the same way: publish its 0.15.1 by hand once from
+  `main` (`npm run build -w packages/mastra`, then `npm publish ./packages/mastra --access public`
+  with 2FA), then trust it. Releases publish it after `@slicevm/sdk`.
 - The `npm` environment requires a maintainer's approval and only deploys from `main`.
 
 ## macOS signing

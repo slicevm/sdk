@@ -9,7 +9,7 @@
 //   @slicevm/cli optionalDependencies -> exact version (binaries must match the wrapper)
 //   @slicevm/mcp dependency on @slicevm/cli -> exact version
 //   @slicevm/sdk optional peer on @slicevm/cli -> ^version
-//   @slicevm/ai-sdk and @slicevm/langchain dependency on @slicevm/sdk -> exact version
+//   @slicevm/ai-sdk, @slicevm/langchain and @slicevm/mastra dependency on @slicevm/sdk -> exact version
 //   packages/mcp/server.json (MCP Registry entry) -> version and its npm package version;
 //   its name must equal @slicevm/mcp's mcpName (the registry checks the published package)
 import { join } from "node:path";
@@ -26,6 +26,7 @@ const paths = [
   join(packagesDir, "sdk", "package.json"),
   join(packagesDir, "ai-sdk", "package.json"),
   join(packagesDir, "langchain", "package.json"),
+  join(packagesDir, "mastra", "package.json"),
   ...manifest.targets.map((t) => join(t.dir, "package.json")),
 ];
 

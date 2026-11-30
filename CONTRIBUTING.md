@@ -10,6 +10,7 @@ build and test it, and how changes get merged.
 | [`packages/sdk`](packages/sdk) | `@slicevm/sdk` | TypeScript client: local mode runs the `slice` binary, cloud mode calls `api.slicevm.com`. |
 | [`packages/ai-sdk`](packages/ai-sdk) | `@slicevm/ai-sdk` | AI SDK code execution tool built on `@slicevm/sdk`. |
 | [`packages/langchain`](packages/langchain) | `@slicevm/langchain` | LangChain.js code execution tool (`SliceSandbox`) built on `@slicevm/sdk`. |
+| [`packages/mastra`](packages/mastra) | `@slicevm/mastra` | Mastra code execution tool (`executeCode`) built on `@slicevm/sdk`. |
 | [`packages/mcp`](packages/mcp) | `@slicevm/mcp` | MCP server: local `slice mcp`, or a bridge to the hosted endpoint. |
 | [`packages/cli`](packages/cli) | `@slicevm/cli` | The `slice` command and the binary resolver the other packages use. |
 | `packages/cli-<target>` | `@slicevm/cli-<target>` | Prebuilt binaries, generated from [`packages/platforms.json`](packages/platforms.json). |
@@ -35,8 +36,8 @@ npm test                                   # local-mode tests skip without a bin
 SLICE_TEST_BINARY=/path/to/slice npm test
 ```
 
-`@slicevm/ai-sdk` and `@slicevm/langchain` also have a live check with a real model, for changes
-to the tool's description or output: `AI_GATEWAY_API_KEY=... node packages/<ai-sdk|langchain>/examples/live-check.mjs`
+`@slicevm/ai-sdk`, `@slicevm/langchain` and `@slicevm/mastra` also have a live check with a real model, for
+changes to the tool's description or output: `AI_GATEWAY_API_KEY=... node packages/<ai-sdk|langchain|mastra>/examples/live-check.mjs`
 (options in each file). The AI Gateway free tier needs a card on file and does not include
 Anthropic models; `AI_MODEL=openai/gpt-5-mini` works on it.
 

@@ -38,6 +38,7 @@ This repository holds the npm packages that put it in your hands:
 | [`@slicevm/mcp`](packages/mcp) | Give Claude, Cursor, VS Code or any MCP client a safe place to run code. |
 | [`@slicevm/sdk`](packages/sdk) | Run untrusted code from your Node.js or TypeScript app. Zero dependencies. |
 | [`@slicevm/ai-sdk`](packages/ai-sdk) | A code execution tool for the [AI SDK](https://ai-sdk.dev): models run code in a sandbox. |
+| [`@slicevm/langchain`](packages/langchain) | The same tool for [LangChain.js](https://docs.langchain.com/oss/javascript/langchain/overview) and LangGraph agents. |
 | [`@slicevm/cli`](packages/cli) | The `slice` runtime itself: run, pack and serve TypeScript. No Rust toolchain. |
 
 ## Why Slice
@@ -143,6 +144,24 @@ const { text } = await generateText({
 ```
 
 Limits, network grants, files and images back to the model: [`@slicevm/ai-sdk`](packages/ai-sdk).
+
+### For LangChain.js agents: the SliceSandbox tool
+
+```sh
+npm i @slicevm/langchain @langchain/core langchain
+```
+
+```ts
+import { createAgent } from "langchain";
+import { SliceSandbox } from "@slicevm/langchain";
+
+const agent = createAgent({
+  model: "anthropic:claude-sonnet-5-5",
+  tools: [new SliceSandbox()],
+});
+```
+
+Options and the full result (files included) as the ToolMessage artifact: [`@slicevm/langchain`](packages/langchain).
 
 ### For running TypeScript: the CLI
 

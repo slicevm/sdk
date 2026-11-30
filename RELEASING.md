@@ -18,6 +18,7 @@ packages/mcp/                     local: execs `slice mcp`, implements --audit-e
                                   cloud (SLICE_API_KEY set): stdio bridge to https://api.slicevm.com/mcp
 packages/sdk/                     zero runtime deps; local mode spawns `slice mcp`, remote mode calls api.slicevm.com
 packages/ai-sdk/                  AI SDK tool (executeCode) on @slicevm/sdk at the exact same version; peer ai ^7
+packages/langchain/               LangChain.js tool (SliceSandbox) on @slicevm/sdk at the exact same version; peer @langchain/core ^1
 ```
 
 The `cli-*` packages are deliberately not npm workspaces: their `os`/`cpu` fields would make
@@ -61,11 +62,12 @@ release tag `v<version>`. So the version bump comes first.
 - Each package has a trusted publisher: GitHub Actions, repository `slicevm/sdk`, workflow
   `release.yml`, environment `npm`, permissions publish and stage publish. No npm token is
   stored. Renaming `release.yml` or the environment breaks publishing until the trust is
-  updated (`npm trust list @slicevm/<pkg>`, `npm trust github ...`).
+  updated (`npx -y npm@11 trust list @slicevm/<pkg>`, `npx -y npm@11 trust github ...`; `npm
+  trust` needs npm 11).
 - `stage=true` stages instead of publishing; approve each package on npmjs.com under Staged
   Packages (or `npm stage approve <id>`) with 2FA.
 - A new package needs its first version published once by a maintainer (for example staged
-  with a short-lived granular token), then `npm trust github @slicevm/<pkg> --repo
+  with a short-lived granular token), then `npx -y npm@11 trust github @slicevm/<pkg> --repo
   slicevm/sdk --file release.yml --env npm --allow-publish`.
 - 0.13.5 (2026-11-22) was the first release: staged from CI, approved with 2FA, then trust
   configured for all six packages and the token deleted.
@@ -77,6 +79,9 @@ release tag `v<version>`. So the version bump comes first.
   same version, so its 0.15.1 can be published by hand once from `main` (`npm run build -w
   packages/ai-sdk`, then `npm publish ./packages/ai-sdk --access public` with 2FA), then trusted
   as above. Releases publish it after `@slicevm/sdk`.
+- `@slicevm/langchain` was added after 0.15.1 the same way: publish its 0.15.1 by hand once from
+  `main` (`npm run build -w packages/langchain`, then `npm publish ./packages/langchain --access
+  public` with 2FA), then trust it. Releases publish it after `@slicevm/sdk`.
 - The `npm` environment requires a maintainer's approval and only deploys from `main`.
 
 ## macOS signing

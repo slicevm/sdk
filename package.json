@@ -1,7 +1,7 @@
 {
   "name": "slicevm-sdk",
   "private": true,
-  "description": "npm packages for the Slice JS/TS microVM runtime: @slicevm/cli, @slicevm/mcp, @slicevm/sdk, @slicevm/ai-sdk.",
+  "description": "npm packages for the Slice JS/TS microVM runtime: @slicevm/cli, @slicevm/mcp, @slicevm/sdk, @slicevm/ai-sdk, @slicevm/langchain.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -11,11 +11,12 @@
     "packages/cli",
     "packages/mcp",
     "packages/sdk",
-    "packages/ai-sdk"
+    "packages/ai-sdk",
+    "packages/langchain"
   ],
   "scripts": {
-    "build": "npm run build -w packages/sdk && npm run build -w packages/ai-sdk",
-    "test": "npm test -w packages/cli -w packages/mcp -w packages/sdk -w packages/ai-sdk",
+    "build": "npm run build -w packages/sdk && npm run build -w packages/ai-sdk && npm run build -w packages/langchain",
+    "test": "npm test -w packages/cli -w packages/mcp -w packages/sdk -w packages/ai-sdk -w packages/langchain",
     "check:text": "node scripts/check-text.mjs",
     "npm:generate": "node scripts/npm/generate-platform-packages.mjs",
     "npm:stage": "node scripts/npm/stage-binaries.mjs",

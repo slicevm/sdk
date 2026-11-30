@@ -1,0 +1,66 @@
+{
+  "name": "@slicevm/langchain",
+  "version": "0.15.1",
+  "description": "LangChain.js code execution tool: run model-written JavaScript and TypeScript in a Slice sandbox, locally or on Slice Cloud.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/slicevm/sdk.git",
+    "directory": "packages/langchain"
+  },
+  "homepage": "https://slicevm.com/docs/integrations/langchain/",
+  "bugs": {
+    "url": "https://github.com/slicevm/sdk/issues"
+  },
+  "keywords": [
+    "langchain",
+    "langgraph",
+    "tool",
+    "code-execution",
+    "code-interpreter",
+    "sandbox",
+    "agents",
+    "slice"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && tsc -p test/types/tsconfig.json && node --test test/*.test.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@slicevm/sdk": "0.15.1"
+  },
+  "peerDependencies": {
+    "@langchain/core": "^1.0.0"
+  },
+  "devDependencies": {
+    "@langchain/core": "^1.5.1",
+    "@langchain/openai": "^1.8.5",
+    "@types/node": "^26.6.6",
+    "langchain": "^1.6.8",
+    "typescript": "^7.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

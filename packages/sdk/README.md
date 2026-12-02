@@ -147,6 +147,34 @@ limit, or the key's runs in flight are all taken) up to 8 times, with exponentia
 backoff (200, 400, 800 ms plus jitter, capped at 5 s) or `Retry-After` when sent.
 `quota_exceeded` and other errors are not retried.
 
+## Inside the sandbox
+
+What evaluated code can use, in both modes (runtime 0.15.3):
+
+- **Modules**: Node built-ins (`node:crypto`, `node:zlib`, `node:buffer`, `node:util`,
+  `node:events`, `node:stream` and others) and Web APIs (`fetch`, `URL`, `TextEncoder`,
+  `crypto.subtle`). There are no npm packages: `import("lodash")` rejects with
+  `ERR_MODULE_NOT_FOUND` and `require("lodash")` throws `MODULE_NOT_FOUND`. Bundle
+  dependencies into a `.cas` with `slice pack` and pass `casDigest` (Slice Cloud, Pro and
+  Scale) instead.
+- **Result**: the value of a top-level `return` or of the last statement, including `if`,
+  `try` and loops, with or without top-level `await`.
+- **Refusals**: a refused network, file, subprocess or environment call throws an error
+  with `e.code` (`ERR_SLICE_NET_DENIED` and so on) that the code can catch, and it is
+  listed in `deniedCapabilities` either way.
+- **Environment**: `env("NODE_ENV")` and `process.env.NODE_ENV` return `"production"`;
+  `env()` without a string key throws a `TypeError`. Every other key is refused (Slice
+  Cloud grants none; locally only what `localArgs: ["--allow-env=<key>"]` allows).
+- **Mocks**: `Slice.mockFetch(method, url, response)` (also `Slice.mockWebSocket` and
+  `Slice.mockSocket`) answers without any network grant, so code that calls an API can be
+  tested offline.
+- **Nested sandboxes**: `Slice.evalSandbox(code, options)` runs code in a child sandbox
+  that can only have less authority. A child without its own `fuel` keeps a reserve for
+  the parent, so a runaway child returns `ok: false` and the parent continues. The child's
+  refusals show up in the parent's `deniedCapabilities`, prefixed `evalSandbox:`.
+- **Tamper resistance**: `Slice`, `Slice.kv` and the runtime's internal bridges are frozen;
+  code cannot replace them.
+
 ## Remote mode
 
 Calls `POST {baseUrl}/v1/sandbox/eval` and `POST {baseUrl}/v1/cas/upload`

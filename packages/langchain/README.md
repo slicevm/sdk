@@ -56,6 +56,15 @@ Plus the usual LangChain tool parameters (`callbacks`, `tags`, `metadata`, `verb
 `await sandbox.close()` closes the client the tool created; a client passed in `client` is left
 open.
 
+## What the model is told
+
+The default tool description tells the model how a result is returned (top-level `return` or
+the last expression, top-level `await` works), that each call starts from a clean state, that
+Node built-ins and Web APIs are available but npm packages are not (importing one fails with a
+module-not-found error), which hosts it may reach, that only `/artifacts` is writable, and that
+a refused call throws an error with a code such as `ERR_SLICE_NET_DENIED`. Pass `description`
+to replace it.
+
 ## Result
 
 The tool uses `responseFormat: "content_and_artifact"`. The `ToolMessage` content is what the

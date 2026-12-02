@@ -26,10 +26,48 @@ There are two modes:
 
 | Tool | Arguments | Purpose |
 | :--- | :--- | :--- |
-| `slice_eval_ts` | `code`, `fuel?`, `memory?` (bytes), `allowNet?`, `allowRead?`, `allowWrite?`, `allowEnv?`, `allowExec?`, `auditSecrets?`, `deterministicSeed?`, `checkpoints?`, `maxCheckpoints?`, `artifacts?` | Run TS/JS in a fresh sandbox; returns `{ ok, value, error, violation, stdout, fuelUsed, peakMemoryBytes, spawnTimeNs, compileTimeNs, execTimeNs, totalTimeUs, checkpointsTaken, restoresPerformed }`. With `artifacts: true`, files written under `/artifacts` come back as `image` content (PNG, JPEG, GIF, WebP up to 1 MB) or embedded text (up to 256 KB), listed in `artifacts` and `skippedArtifacts` |
+| `slice_eval_ts` | `code`, `fuel?`, `memory?` (bytes), `timeoutMs?`, `allowNet?`, `allowPrivateNetworks?`, `allowRead?`, `allowWrite?`, `virtualMounts?`, `allowEnv?`, `allowExec?`, `allowExt?`, `auditSecrets?`, `deterministicSeed?`, `checkpoints?`, `maxCheckpoints?`, `artifacts?` | Run TS/JS in a fresh sandbox; returns `{ ok, value, returnJson, error, violation, deniedCapabilities, stdout, fuelUsed, peakMemoryBytes, spawnTimeNs, compileTimeNs, execTimeNs, totalTimeUs, checkpointsTaken, restoresPerformed }`. With `artifacts: true`, files written under `/artifacts` come back as `image` content (PNG, JPEG, GIF, WebP up to 1 MB) or embedded text (up to 256 KB), listed in `artifacts` and `skippedArtifacts` |
 | `slice_kv_set` | `key`, `value` | Write to the in-memory `Slice.kv` store |
 | `slice_kv_get` | `key` | Read from `Slice.kv` |
-| `slice_checkpoint` | `action` (`checkpoint` or `restore`), `snapshot_id?` | Snapshot and restore VFS + KV state |
+| `slice_checkpoint` | `action` (`checkpoint` or `restore`), `snapshot_id?` | Snapshot and restore the virtual file system and `Slice.kv` |
+
+### What the agent is told
+
+From runtime 0.15.3 the server describes the sandbox to the agent itself, so it does not
+have to guess:
+
+- **Server instructions** (sent at `initialize`): how results work, the built-in modules,
+  what persists, and the active ceilings and grants of this session (for example
+  `net=[none]`), which per-call arguments can only narrow.
+- **Resources**: `slice://types/slice.d.ts` (the TypeScript declarations of `Slice.*`,
+  `env()` and the sandbox globals) and `slice://docs/sandbox` (a short guide with patterns
+  for results, artifacts, mocks and checkpoints).
+- **Refusal hints**: a refused file call names the path prefixes this session grants, for
+  example `... for path '/etc/hosts' (readable here: /work)`.
+
+### What runs inside
+
+- Node built-ins (`node:fs` on a virtual file system, `node:crypto`, `node:zlib`,
+  `node:buffer` and others) and Web APIs (`fetch`, `URL`, `TextEncoder`, `crypto.subtle`).
+- No npm packages. `import` of a missing package rejects with `ERR_MODULE_NOT_FOUND`, and
+  `require` throws `MODULE_NOT_FOUND`.
+- The result is the value of a top-level `return` or of the last statement, including
+  `if`, `try` and loops, with or without top-level `await`.
+- `Slice.mockFetch`, `Slice.mockWebSocket` and `Slice.mockSocket` answer without any
+  network grant, so code can be tested offline.
+- `Slice.evalSandbox` runs a nested sandbox. Without its own `fuel` it keeps a reserve for
+  the caller, so a runaway child cannot end the parent run, and the child's refusals appear
+  in the parent's `deniedCapabilities` (prefixed `evalSandbox:`).
+- `env("NODE_ENV")` and `process.env.NODE_ENV` both return `"production"`; any other key
+  needs `--allow-env`.
+
+### What persists between calls
+
+In one `slice mcp` session, `Slice.kv` and files written under granted paths persist
+across calls, and `slice_checkpoint` saves and restores both. Keep state there. Do not rely
+on JavaScript variables or `globalThis` properties: some survive to the next call and some
+do not, and checkpoints never cover them. On Slice Cloud nothing persists; every run starts
+empty.
 
 ### Flags
 
@@ -40,6 +78,11 @@ All flags are passed through to `slice mcp`:
 | `--allow-read=<prefix>` | Allow VFS reads under a path prefix (repeatable) |
 | `--allow-write=<prefix>` | Allow VFS writes under a path prefix (repeatable) |
 | `--allow-net=<host>` | Allow egress to a host (repeatable); default is deny all |
+| `--virtual-mount=<prefix>` | An in-memory directory the code may read and write, never backed by your disk (repeatable) |
+| `--allow-env=<key>` | Let code read this environment variable with `env()` (repeatable); `NODE_ENV` reads as `"production"` without a grant |
+| `--allow-exec=<bin>` | Allow running this subprocess binary (repeatable) |
+| `--allow-ext=<name>` | Allow a host extension or one method, such as `store` or `store.get` (repeatable) |
+| `--fuel=<n>`, `--memory=<bytes>` | Session ceilings; per-call `fuel` and `memory` are capped by them |
 | `--allow-private-networks` | Let granted names reach loopback, private and link-local addresses (refused by default since runtime 0.14.7; cloud metadata stays blocked) |
 | `--audit-egress=<secret>` | Trap any egress containing this secret raw, Base64, or Base64URL (repeatable) |
 | `--audit-egress=auto` | Guard every `.env` value whose name looks sensitive, see below |

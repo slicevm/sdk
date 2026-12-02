@@ -13,7 +13,9 @@ permissions:
   contents: read
 
 jobs:
+  # `test` is a required check on main; keep its name.
   test:
+    # Against the runtime version of @slicevm/cli, the lower bound of the libraries' range.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -24,26 +26,60 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: bash scripts/npm/ci-install.sh
       - run: npm run check:text
       - run: npm run npm:check-versions
       - run: npm run build
-      # The runtime release matching the package version, so the local-mode
-      # integration tests run against a real binary (they skip without one).
+      # A real runtime binary, so the local-mode integration tests run (they skip without one).
       - name: Download slice binary
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           v="$(node -p 'require("./packages/cli/package.json").version')"
-          mkdir -p .runtime && cd .runtime
-          if gh release download "v$v" -R slicevm/slice -p 'slice-linux-x86_64.tar.gz*'; then
-            sha256sum -c slice-linux-x86_64.tar.gz.sha256
-            tar -xzf slice-linux-x86_64.tar.gz
-            bin="$(find "$PWD" -type f -name slice | head -1)"
-            chmod +x "$bin"
-            "$bin" --version
+          if bin="$(bash scripts/npm/download-runtime.sh "$v" .runtime)"; then
             echo "SLICE_TEST_BINARY=$bin" >> "$GITHUB_ENV"
           else
             echo "::warning::no runtime release v$v; local-mode tests will skip"
           fi
       - run: npm test
+
+  test-latest-runtime:
+    # Against the newest runtime release on the same line (for example the newest 0.15.x),
+    # which is what users of the libraries' ^ range get. Skipped when that is the pinned one.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Find the newest runtime on the line
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="$(node -p 'require("./packages/cli/package.json").version')"
+          line="${v%.*}"
+          latest="$(gh release list -R slicevm/slice --exclude-drafts --exclude-pre-releases --limit 100 --json tagName -q '.[].tagName' \
+            | grep -E "^v${line//./\\.}\.[0-9]+$" | sed 's/^v//' | sort -V | tail -1)"
+          if [ -z "$latest" ] || [ "$latest" = "$v" ]; then
+            echo "newest runtime on $line is the pinned $v; the test job covers it"
+          else
+            echo "testing against runtime $latest (pinned $v)"
+            echo "version=$latest" >> "$GITHUB_OUTPUT"
+          fi
+      - run: bash scripts/npm/ci-install.sh
+        if: steps.latest.outputs.version != ''
+      - run: npm run build
+        if: steps.latest.outputs.version != ''
+      - name: Test
+        if: steps.latest.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.latest.outputs.version }}
+        run: |
+          bin="$(bash scripts/npm/download-runtime.sh "$LATEST" .runtime)"
+          SLICE_TEST_BINARY="$bin" npm test

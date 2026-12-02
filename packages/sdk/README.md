@@ -169,9 +169,14 @@ What evaluated code can use, in both modes (runtime 0.15.3):
   `Slice.mockSocket`) answers without any network grant, so code that calls an API can be
   tested offline.
 - **Nested sandboxes**: `Slice.evalSandbox(code, options)` runs code in a child sandbox
-  that can only have less authority. A child without its own `fuel` keeps a reserve for
-  the parent, so a runaway child returns `ok: false` and the parent continues. The child's
-  refusals show up in the parent's `deniedCapabilities`, prefixed `evalSandbox:`.
+  that can only have less authority. A child without its own `fuel` may use everything
+  except a small reserve (a quarter of what is left, at most 64,000 fuel), so a runaway child
+  returns `ok: false` and the parent can still report it. Give the child its own `fuel` when
+  the parent has more work to do afterwards. The child's refusals show up in the parent's
+  `deniedCapabilities`, prefixed `evalSandbox:`.
+- **State within a run**: `Slice.kv` stores strings (`set("n", 1)` reads back as `"1"`),
+  so store JSON or use `Slice.kv.incr` for counters. `Slice.checkpoint()` and
+  `Slice.restore(id)` roll back `Slice.kv` and the virtual file system, not variables.
 - **Tamper resistance**: `Slice`, `Slice.kv` and the runtime's internal bridges are frozen;
   code cannot replace them.
 

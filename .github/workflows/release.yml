@@ -1,13 +1,16 @@
 name: release
 
-# Builds the slice binary for every target in packages/platforms.json from the
-# runtime repository's release tag v<version>, stages it into the platform packages
-# and publishes all npm packages in lockstep with provenance.
+# Publishes the versions committed on main, with provenance. There are two groups
+# (scripts/npm/sync-versions.mjs):
 #
-# The version is the one committed on main (packages/cli/package.json, kept in lockstep
-# by `npm run npm:version`), not a typed input: merge the version bump first, then run
-# this workflow from main. The runtime tag is derived from it, so a release only ever
-# builds a released runtime that matches the reviewed package versions.
+# - runtime: @slicevm/cli and the platform packages, at the runtime version. When that version
+#   is not on npm yet, the binary is built for every target in packages/platforms.json from the
+#   runtime repository's release tag v<version> and staged into the platform packages.
+# - libs: sdk, mcp, ai-sdk, langchain, mastra, at their own version on the same release line.
+#   A libs-only release builds nothing and tests against the published runtime release.
+#
+# Versions are not typed inputs: merge the version bump first, then run this workflow from
+# main. Versions already on npm are skipped, so one run publishes whatever is new.
 #
 # Authentication: npm trusted publishing (OIDC). Each package trusts this workflow
 # file and the `npm` environment; no npm token is stored anywhere.
@@ -37,23 +40,38 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.read.outputs.version }}
+      libs: ${{ steps.read.outputs.libs }}
+      binaries: ${{ steps.read.outputs.binaries }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - id: read
-        name: Read and check the committed version
+        name: Read and check the committed versions
         shell: bash
         run: |
           node scripts/npm/sync-versions.mjs --check
           version="$(node -p 'require("./packages/cli/package.json").version')"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "unexpected version $version"; exit 1; }
+          libs="$(node -p 'require("./packages/sdk/package.json").version')"
+          for v in "$version" "$libs"; do
+            [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "unexpected version $v"; exit 1; }
+          done
+          # The runtime tag must exist either way: a libs-only release tests against its binary.
           git ls-remote --exit-code --tags https://github.com/slicevm/slice "refs/tags/v$version" > /dev/null || { echo "slicevm/slice has no release tag v$version; release the runtime first"; exit 1; }
+          if npm view "@slicevm/cli@$version" version > /dev/null 2>&1; then binaries=false; else binaries=true; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Releasing $version from runtime v$version"
+          echo "libs=$libs" >> "$GITHUB_OUTPUT"
+          echo "binaries=$binaries" >> "$GITHUB_OUTPUT"
+          if [ "$binaries" = true ]; then
+            echo "Releasing runtime packages $version (built from v$version) and libs $libs"
+          else
+            echo "Runtime packages $version are on npm; releasing libs $libs only"
+          fi
 
   build:
+    # Only when the runtime packages' version is not on npm yet.
     needs: version
+    if: needs.version.outputs.binaries == 'true'
     strategy:
       fail-fast: true
       matrix:
@@ -101,6 +119,7 @@ jobs:
   verify:
     # Stages, tests and packs everything. Dry runs end here, so they need no approval.
     needs: [version, build]
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -112,14 +131,16 @@ jobs:
           node-version: 22 # same as ci.yml; only publish needs npm 11
           cache: npm
       - uses: actions/download-artifact@v8
+        if: needs.version.outputs.binaries == 'true'
         with:
           path: dist-bin
           pattern: slice-*
       - name: Arrange artifacts as dist-bin/<triple>/slice[.exe]
+        if: needs.version.outputs.binaries == 'true'
         run: |
           for d in dist-bin/slice-*; do mv "$d" "dist-bin/${d#dist-bin/slice-}"; done
           find dist-bin -type f
-      - run: npm ci
+      - run: bash scripts/npm/ci-install.sh
       - run: node scripts/npm/sync-versions.mjs --check
       - name: Platform packages match the committed ones
         run: |
@@ -127,17 +148,32 @@ jobs:
           # Content only: npm ci marks the bin launchers executable, which is not a change.
           git -c core.fileMode=false diff --exit-code -- packages
       - run: node scripts/npm/stage-binaries.mjs --from=dist-bin --strict
+        if: needs.version.outputs.binaries == 'true'
       - run: npm run build
       - name: Test packages against the staged linux binary
+        if: needs.version.outputs.binaries == 'true'
         run: |
           export SLICE_TEST_BINARY="$PWD/packages/cli-linux-x64-gnu/bin/slice"
           SLICE_BINARY_PATH="$SLICE_TEST_BINARY" npm test
+      - name: Test packages against the published runtime release
+        if: needs.version.outputs.binaries != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          bin="$(bash scripts/npm/download-runtime.sh "$VERSION" .runtime)"
+          SLICE_TEST_BINARY="$bin" SLICE_BINARY_PATH="$bin" npm test
       - name: Pack
+        env:
+          BINARIES: ${{ needs.version.outputs.binaries }}
         run: |
           mkdir -p npm-dist
           # Publish order: platform packages first so the wrapper's optionalDependencies resolve,
           # and the SDK before @slicevm/ai-sdk, @slicevm/langchain and @slicevm/mastra, which depend on it.
-          for p in packages/cli-* packages/cli packages/mcp packages/sdk packages/ai-sdk packages/langchain packages/mastra; do
+          # A libs-only release packs no runtime packages.
+          runtime_pkgs=""
+          if [ "$BINARIES" = true ]; then runtime_pkgs="$(ls -d packages/cli-*) packages/cli"; fi
+          for p in $runtime_pkgs packages/mcp packages/sdk packages/ai-sdk packages/langchain packages/mastra; do
             npm pack "./$p" --pack-destination npm-dist --json | node -e 'for (const x of JSON.parse(require("fs").readFileSync(0))) console.log(x.filename)' >> npm-dist/order.txt
           done
           cat npm-dist/order.txt
@@ -169,14 +205,16 @@ jobs:
       - run: npm --version
       - name: Publish
         env:
-          VERSION: ${{ needs.version.outputs.version }}
           STAGE: ${{ inputs.stage }}
         run: |
           cd npm-dist
           while read -r tgz; do
-            name="$(tar -xOzf "$tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0)).name')"
-            if npm view "$name@$VERSION" version >/dev/null 2>&1; then
-              echo "$name@$VERSION is already published, skipping"
+            # Each package publishes its own version (the runtime and libs groups differ).
+            pkg="$(tar -xOzf "$tgz" package/package.json)"
+            name="$(node -p 'JSON.parse(process.argv[1]).name' "$pkg")"
+            version="$(node -p 'JSON.parse(process.argv[1]).version' "$pkg")"
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already published, skipping"
             elif [ "$STAGE" = "true" ]; then
               npm stage publish "./$tgz" --provenance --access public
             else

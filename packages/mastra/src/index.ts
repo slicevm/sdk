@@ -67,9 +67,11 @@ function defaultDescription(allowNet: string[] | undefined): string {
     : "There is no network access.";
   return [
     "Run JavaScript or TypeScript in an isolated Slice sandbox and get the result.",
-    "The result is the value of a top-level return statement or of the last expression (for example return await main();).",
-    "console.log output is captured. Each call starts from a clean state.",
+    "The result is the value of a top-level return statement or of the last expression; top-level await works (for example return await main();).",
+    "console.log output is captured. Each call starts from a clean state: variables from earlier calls are gone.",
+    "Node built-ins (node:crypto, node:zlib, node:buffer, node:util and others) and Web APIs (fetch, URL, TextEncoder, crypto.subtle) are available. npm packages are not installed: importing or requiring one fails with a module-not-found error.",
     `${net} There is no file system, environment or subprocess access, except that files written under /artifacts with node:fs (charts, CSV, reports) are returned.`,
+    "A refused call throws an error with a code such as ERR_SLICE_NET_DENIED.",
     "Use it for calculations, data processing and anything that needs exact answers.",
   ].join(" ");
 }

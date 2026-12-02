@@ -29,7 +29,7 @@ Your agent writes code. Your customers upload formulas, plugins and transforms. 
 to run that code, and it should not be your server, your network or your secrets.
 
 [Slice](https://github.com/slicevm/slice) is a Rust microVM runtime for JavaScript and
-TypeScript. Each run gets a fresh isolate that boots in **0.78 µs**, has no network unless you
+TypeScript. Each run gets a fresh isolate that boots in **0.86 µs** (median), has no network unless you
 grant it, cannot read your environment, and stops at a hard memory, CPU and time limit.
 This repository holds the npm packages that put it in your hands:
 
@@ -56,6 +56,9 @@ This repository holds the npm packages that put it in your hands:
   call, with no warm pool to manage and no state left over between runs.
 - **Same API, local or hosted.** Develop offline against the free local runtime, then set
   `SLICE_API_KEY` and the same code runs on Slice Cloud.
+- **Agents know the rules.** The MCP server tells the agent at connect time what is built in, what
+  persists, and exactly what this session grants, and serves the `Slice` type declarations as a
+  resource. A missing npm package fails with `ERR_MODULE_NOT_FOUND` instead of a silent `undefined`.
 - **Replayable.** Seed `Math.random` and `Date.now` to reproduce a run exactly, and roll state
   back with `Slice.checkpoint()` and `Slice.restore()`.
 

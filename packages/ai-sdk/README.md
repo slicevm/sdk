@@ -46,6 +46,15 @@ and the same tool runs on Slice Cloud.
 | `imagesToModel` | `true` | Send PNG, JPEG, GIF and WebP files the code writes to the model as images |
 | `maxOutputChars` | `20000` | Longest console output sent to the model |
 
+## What the model is told
+
+The default tool description tells the model how a result is returned (top-level `return` or
+the last expression, top-level `await` works), that each call starts from a clean state, that
+Node built-ins and Web APIs are available but npm packages are not (importing one fails with a
+module-not-found error), which hosts it may reach, that only `/artifacts` is writable, and that
+a refused call throws an error with a code such as `ERR_SLICE_NET_DENIED`. Pass `description`
+to replace it.
+
 ## Result
 
 `execute` returns:

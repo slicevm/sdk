@@ -12,6 +12,25 @@ npm i -D @slicevm/cli && npx slice doctor
 
 The package installs one command, `slice`. With `npx`, use the package name: `npx @slicevm/cli <args>`.
 
+## Commands
+
+| Command | What it does |
+| :--- | :--- |
+| `slice run <file\|dir\|.cas>` | Run a script, folder app or bundle |
+| `slice test [target]` | Run `slice:test` tests, each with its file system and KV rolled back afterwards |
+| `slice check <target>` | Syntax-check TypeScript or JavaScript without running it |
+| `slice pack <input> <out.cas>` | Precompile a file or folder app into a `.cas` bundle |
+| `slice compile <input> -o <bin>` | Build a standalone executable |
+| `slice serve [target]` | Serve a WinterTC `fetch` handler over HTTP |
+| `slice mcp` | The MCP server behind [`@slicevm/mcp`](https://www.npmjs.com/package/@slicevm/mcp) |
+| `slice doctor`, `slice verify-security` | Check the host, and run the 6 containment checks (prototype pollution, file, network, env, fuel, tamper-proof `Slice` bridges) |
+
+Nothing is allowed by default. Grant access per run with `--allow-read`, `--allow-write`,
+`--virtual-mount`, `--allow-net`, `--allow-env`, `--allow-exec` and `--allow-ext`, and set
+limits with `--fuel` and `--memory`. Mocks (`Slice.mockFetch`, `Slice.mockWebSocket`,
+`Slice.mockSocket`) need no network grant, so `slice test` works offline. Full reference:
+[runtime handbook](https://slicevm.com/docs/general/getting-started-and-cli/).
+
 ## Supported platforms
 
 | Target | os / cpu / libc | Package |

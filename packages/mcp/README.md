@@ -55,9 +55,13 @@ have to guess:
   `if`, `try` and loops, with or without top-level `await`.
 - `Slice.mockFetch`, `Slice.mockWebSocket` and `Slice.mockSocket` answer without any
   network grant, so code can be tested offline.
-- `Slice.evalSandbox` runs a nested sandbox. Without its own `fuel` it keeps a reserve for
-  the caller, so a runaway child cannot end the parent run, and the child's refusals appear
-  in the parent's `deniedCapabilities` (prefixed `evalSandbox:`).
+- `Slice.evalSandbox` runs a nested sandbox. Without its own `fuel` it keeps a small reserve
+  for the caller (a quarter of what is left, at most 64,000 fuel), so a runaway child cannot
+  end the parent run before it reports; give the child its own `fuel` when the parent has
+  more work afterwards. The child's refusals appear in the parent's `deniedCapabilities`
+  (prefixed `evalSandbox:`).
+- `Slice.kv` stores strings (`slice_kv_set` and `Slice.kv.set("n", 1)` both read back as
+  `"1"`); store JSON, or use `Slice.kv.incr` for counters.
 - `env("NODE_ENV")` and `process.env.NODE_ENV` both return `"production"`; any other key
   needs `--allow-env`.
 

@@ -11,7 +11,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # The @slicevm/* packages are versioned in lockstep by the release process.
+    # The @slicevm/* packages are versioned by the release process (scripts/npm/sync-versions.mjs).
     ignore:
       - dependency-name: "@slicevm/*"
     groups:

@@ -1,6 +1,6 @@
 {
   "name": "@slicevm/sdk",
-  "version": "0.15.3",
+  "version": "0.15.4",
   "description": "TypeScript SDK for Slice sandboxes: run untrusted JS/TS locally via the slice binary or on the hosted api.slicevm.com.",
   "license": "MIT",
   "repository": {

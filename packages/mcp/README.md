@@ -250,7 +250,7 @@ Cursor (`.cursor/mcp.json`), Windsurf, VS Code and similar clients:
 Listed in the official [MCP Registry](https://registry.modelcontextprotocol.io) as
 `io.github.slicevm/mcp`, with the npm package (local or cloud mode over stdio) and the hosted
 endpoint `https://api.slicevm.com/mcp`. The entry is [`server.json`](https://github.com/slicevm/sdk/blob/main/packages/mcp/server.json); its version
-follows the package version (`npm run npm:version`), and each release publishes it from the
+follows the package version (`npm run npm:version -- libs <version>`), and each release publishes it from the
 `mcp-registry` workflow.
 
 ## License

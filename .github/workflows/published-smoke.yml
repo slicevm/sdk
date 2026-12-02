@@ -8,7 +8,11 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Package version to test (default: latest on npm)"
+        description: "@slicevm/cli (runtime) version to test (default: latest on npm)"
+        required: false
+        default: latest
+      libs_version:
+        description: "@slicevm/mcp (libs) version to test (default: latest on npm)"
         required: false
         default: latest
   pull_request:
@@ -32,17 +36,20 @@ jobs:
         shell: bash
     env:
       V: ${{ inputs.version || 'latest' }}
+      L: ${{ inputs.libs_version || 'latest' }}
       HAS_SLICE_KEY: ${{ secrets.SLICE_API_KEY != '' }}
     steps:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
 
-      - name: Resolve version
+      - name: Resolve versions
         run: |
           v="$(npm view "@slicevm/cli@$V" version)"
+          l="$(npm view "@slicevm/mcp@$L" version)"
           echo "V=$v" >> "$GITHUB_ENV"
-          echo "testing @slicevm/cli and @slicevm/mcp $v on $RUNNER_OS $RUNNER_ARCH"
+          echo "L=$l" >> "$GITHUB_ENV"
+          echo "testing @slicevm/cli $v and @slicevm/mcp $l on $RUNNER_OS $RUNNER_ARCH"
 
       - name: npx @slicevm/cli --version
         run: |
@@ -59,10 +66,10 @@ jobs:
           echo "$out" | grep -q "sum 6"
 
       - name: npx @slicevm/mcp --local --smoke-test
-        run: npx -y "@slicevm/mcp@$V" --local --smoke-test
+        run: npx -y "@slicevm/mcp@$L" --local --smoke-test
 
       - name: npx @slicevm/mcp --smoke-test (cloud, only with the SLICE_API_KEY secret)
         if: env.HAS_SLICE_KEY == 'true'
         env:
           SLICE_API_KEY: ${{ secrets.SLICE_API_KEY }}
-        run: npx -y "@slicevm/mcp@$V" --smoke-test
+        run: npx -y "@slicevm/mcp@$L" --smoke-test

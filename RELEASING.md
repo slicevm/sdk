@@ -89,6 +89,12 @@ groups, the shared line and the ranges; `ci` runs it.
    ```
    Pass `--local` explicitly: with `SLICE_API_KEY` in the shell, `--smoke-test` tests cloud mode instead.
    Or run the `published-smoke` workflow, which takes the runtime and libs versions separately.
+3. MCP Registry: the release's `registry` job lists the new `@slicevm/mcp` version. npm can take
+   several minutes to serve a new version, so the job first waits for npm (up to 15 minutes),
+   then publishes. If it still fails, list the version without rebuilding anything: open the
+   release run and use "Re-run failed jobs" (only `registry` runs again), or run the
+   `mcp-registry` workflow on `main` (it publishes the version in `packages/mcp/server.json`).
+   Check: `curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.slicevm"`.
 
 ## npm setup
 

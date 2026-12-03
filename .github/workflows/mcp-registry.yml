@@ -11,6 +11,10 @@ name: mcp-registry
 # - On pull requests that change server.json it only validates.
 #
 # A registry version is immutable: publishing an existing version is reported and skipped.
+#
+# To list a release again without rebuilding anything: in the failed release run, "Re-run failed
+# jobs" (only `registry` runs again), or run this workflow by hand on main (Actions, mcp-registry,
+# Run workflow); it publishes the version in packages/mcp/server.json.
 
 on:
   pull_request:
@@ -40,7 +44,7 @@ env:
 jobs:
   registry:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write # mcp-publisher login github-oidc
@@ -69,17 +73,36 @@ jobs:
           jq -r '"\(.name)@\(.version): \(.packages // [] | length) package(s), \(.remotes // [] | length) remote(s)"' server.json
           ./mcp-publisher validate server.json
 
+      - name: Wait until npm serves the version
+        # npm holds a fresh version back for a few minutes after publish (0.15.6 appeared about
+        # a minute after the job's last retry), and the registry rejects a version npm does not
+        # serve yet. Wait for npm itself before asking the registry; skipped for remote_only.
+        if: github.event_name != 'pull_request' && inputs.remote_only != true
+        run: |
+          name="$(jq -r '.packages[0].identifier' server.json)"
+          version="$(jq -r '.packages[0].version' server.json)"
+          want="$(jq -r '.name' server.json)"
+          for i in $(seq 1 30); do
+            got="$(curl -fsS "https://registry.npmjs.org/$name/$version" 2>/dev/null | jq -r '.mcpName // empty' || true)"
+            if [ "$got" = "$want" ]; then echo "npm serves $name@$version with mcpName $got"; exit 0; fi
+            if [ -n "$got" ]; then echo "$name@$version has mcpName '$got', expected '$want'"; exit 1; fi
+            echo "check $i/30: $name@$version not served by npm yet, waiting 30 s"
+            sleep 30
+          done
+          echo "$name@$version still not on npm after 15 minutes; re-run this job later"
+          exit 1
+
       - name: Publish
         if: github.event_name != 'pull_request'
         run: |
           ./mcp-publisher login github-oidc
-          # npm can take a minute to serve a version right after release; retry those.
-          for attempt in 1 2 3 4 5; do
+          # The registry can still see an older npm view for a moment; retry those answers.
+          for attempt in 1 2 3 4 5 6; do
             if out="$(./mcp-publisher publish server.json 2>&1)"; then echo "$out"; exit 0; fi
             echo "$out"
             if echo "$out" | grep -qi "already exists"; then echo "this version is already in the registry"; exit 0; fi
             echo "$out" | grep -qiE "404|not found" || exit 1
-            echo "attempt $attempt: package not on npm yet, retrying in 30 s"
-            sleep 30
+            echo "attempt $attempt: the registry does not see the npm version yet, retrying in 60 s"
+            sleep 60
           done
           exit 1

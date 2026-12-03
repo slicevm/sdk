@@ -1,6 +1,6 @@
 {
   "name": "@slicevm/mcp",
-  "version": "0.15.4",
+  "version": "0.15.5",
   "mcpName": "io.github.slicevm/mcp",
   "description": "Slice AI Code Mode MCP server: sandboxed TypeScript execution for Claude Desktop, Cursor, and Windsurf via npx, locally or on Slice Cloud with an API key.",
   "license": "MIT",

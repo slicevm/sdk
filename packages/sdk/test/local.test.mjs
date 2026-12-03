@@ -234,6 +234,22 @@ test("local mode", { skip }, async (t) => {
     await assert.rejects(slice.evalSandbox("1", { artifacts: "store" }), { code: "unsupported" });
   });
 
+  await t.test("runtime 0.15.4: caps at write time, child fuel, clean globals", { skip: needs("0.15.4") }, async () => {
+    const caps = await slice.evalSandbox("const fs = require('node:fs'); let err = null; for (let i = 0; i < 66; i++) { try { fs.writeFileSync('/artifacts/f' + i + '.txt', 'x') } catch (e) { err ??= e.code } } err");
+    assert.equal(caps.ok, true);
+    assert.equal(caps.result, "ENOSPC");
+    assert.equal(caps.artifacts.length, 64);
+    assert.equal(caps.skippedArtifacts, undefined);
+    assert.ok(caps.deniedCapabilities.some((d) => d.startsWith("artifact:ENOSPC")), caps.deniedCapabilities.join());
+    const nested = await slice.evalSandbox("Slice.evalSandbox('let i = 0; while (i < 20000) i++', { fuel: 1000000 }); 1");
+    assert.ok(nested.telemetry.childFuelUsed > 0, JSON.stringify(nested.telemetry));
+    const plain = await slice.evalSandbox("1");
+    assert.equal(plain.telemetry.childFuelUsed, 0);
+    await slice.evalSandbox("globalThis.leftover = 1; 1");
+    const next = await slice.evalSandbox("'leftover' in globalThis");
+    assert.equal(next.result, false);
+  });
+
   await t.test("remote-only features are rejected with typed errors", async () => {
     await assert.rejects(slice.uploadCas(new Uint8Array([1])), (err) => err instanceof SliceApiError && err.code === "unsupported");
     await assert.rejects(slice.evalSandbox("1", { casDigest: "a".repeat(64) }), { code: "unsupported" });

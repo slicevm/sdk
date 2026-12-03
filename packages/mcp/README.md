@@ -68,10 +68,10 @@ have to guess:
 ### What persists between calls
 
 In one `slice mcp` session, `Slice.kv` and files written under granted paths persist
-across calls, and `slice_checkpoint` saves and restores both. Keep state there. Do not rely
-on JavaScript variables or `globalThis` properties: some survive to the next call and some
-do not, and checkpoints never cover them. On Slice Cloud nothing persists; every run starts
-empty.
+across calls, and `slice_checkpoint` saves and restores both. Keep state there. Each call
+starts with a clean global scope (from runtime 0.15.4): variables, `globalThis` properties
+and replaced built-ins such as `fetch` never carry over, and checkpoints never cover them.
+On Slice Cloud nothing persists; every run starts empty.
 
 ### Flags
 

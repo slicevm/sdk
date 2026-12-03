@@ -34,6 +34,7 @@ interface McpEvalPayload {
   error?: string | null;
   stdout: string[];
   fuelUsed: number;
+  childFuelUsed?: number;
   timeUs: number;
   violation: string | null;
   peakMemoryBytes?: number;
@@ -309,6 +310,7 @@ function localTelemetry(payload: McpEvalPayload): SandboxTelemetry {
     rollbackUs: restores > 0 ? (payload.restoreTimeNs ?? 0) / 1000 / restores : 0,
     totalUs: payload.totalTimeUs ?? payload.timeUs,
     fuelConsumed: payload.fuelUsed,
+    childFuelUsed: payload.childFuelUsed ?? 0,
     peakMemoryKb: (payload.peakMemoryBytes ?? 0) / 1024,
     mpkDomain: "none",
     checkpoints: payload.checkpointsTaken ?? 0,

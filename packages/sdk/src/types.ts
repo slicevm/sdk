@@ -163,7 +163,16 @@ export interface SandboxResult {
   exitCode?: number;
   telemetry: SandboxTelemetry;
   /** The fuel, memory and time the run got after defaults and plan caps (cloud, gateway 0.6.0). */
-  limits?: { fuel: number; memoryKb: number; timeoutMs: number };
+  limits?: {
+    fuel: number;
+    memoryKb: number;
+    timeoutMs: number;
+    /**
+     * Caps on the files returned from `/artifacts` (cloud, gateway 0.8.5): files over them are in
+     * `skippedArtifacts` (`tooMany`, `tooLarge`, `overTotal`). Absent when `artifacts` is `false`.
+     */
+    artifacts?: { maxFiles: number; maxFileBytes: number; maxTotalBytes: number };
+  };
   /**
    * Requested limits that were above the plan and were reduced, as asked, e.g. `{ memoryKb: 131072 }`
    * on Free (cloud, gateway 0.6.3). Absent when nothing was reduced; `limits` holds what the run got.

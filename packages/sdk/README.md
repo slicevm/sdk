@@ -49,7 +49,8 @@ try {
   (`fuel`, `memoryKb`, `timeoutMs`, `allowNet`, `auditEgress`,
   `deterministicSeed`, `checkpoints`, `artifacts`) plus `casDigest`. On Slice Cloud a run
   that asks for nothing gets the plan maximum, and `limits` reports the fuel,
-  memory and time it got. A request above the plan is reduced to it, and
+  memory and time it got, plus `limits.artifacts` with the caps on returned files
+  (`maxFiles`, `maxFileBytes`, `maxTotalBytes`) when `/artifacts` is on. A request above the plan is reduced to it, and
   `limitsCapped` lists what you asked for (`{ memoryKb: 131072 }`); it is
   absent when nothing was reduced. `deniedCapabilities` lists every refused
   network, file, subprocess or environment attempt, including ones the code

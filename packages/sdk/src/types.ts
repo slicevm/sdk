@@ -142,6 +142,11 @@ export interface SandboxTelemetry {
   totalUs: number;
   /** Deterministic instruction fuel used. */
   fuelConsumed: number;
+  /**
+   * Part of `fuelConsumed` used by nested `Slice.evalSandbox` children (runtime 0.15.4; cloud
+   * from gateway 0.8.6). A run that runs out of fuel after children names it in `violation`.
+   */
+  childFuelUsed?: number;
   /** Peak caged heap usage. */
   peakMemoryKb: number;
   /** e.g. "pkey_02", or "none" on hosts without Intel MPK. */
@@ -168,8 +173,9 @@ export interface SandboxResult {
     memoryKb: number;
     timeoutMs: number;
     /**
-     * Caps on the files returned from `/artifacts` (cloud, gateway 0.8.5): files over them are in
-     * `skippedArtifacts` (`tooMany`, `tooLarge`, `overTotal`). Absent when `artifacts` is `false`.
+     * Caps on the files under `/artifacts` (cloud, gateway 0.8.5). From runtime 0.15.4 they apply
+     * when a file is written: a write past a cap throws a catchable `ENOSPC` and is listed in
+     * `deniedCapabilities`. Absent when `artifacts` is `false`.
      */
     artifacts?: { maxFiles: number; maxFileBytes: number; maxTotalBytes: number };
   };
@@ -182,7 +188,7 @@ export interface SandboxResult {
   deniedCapabilities?: string[];
   /** Files written under `/artifacts`, sorted by name; absent when there are none. */
   artifacts?: Artifact[];
-  /** Files under `/artifacts` that were not returned (over a cap, a symlink, an audited secret). */
+  /** Files under `/artifacts` that were not returned (a symlink, an audited secret). */
   skippedArtifacts?: SkippedArtifact[];
   /** Why the files came back inline only and were not kept (for example `quota`). */
   artifactsNotKept?: string;

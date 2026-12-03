@@ -103,9 +103,12 @@ await saveArtifacts(res, "./out"); // writes ./out/report.csv
   `skippedArtifacts` with reason `auditedSecret` and named in
   `deniedCapabilities` as `artifact:<name>`. Symlinks are never followed.
 - Caps per run on Slice Cloud: Free 20 files, 2 MB each, 4 MB in total; Pro 50,
-  8 MB, 16 MB; Scale 200, 16 MB, 32 MB. A file over a cap is listed in
-  `skippedArtifacts` (`tooMany`, `tooLarge`, `overTotal`) and the run still
-  succeeds. Locally the runtime's caps apply (64 files, 4 MB each, 16 MB).
+  8 MB, 16 MB; Scale 200, 16 MB, 32 MB. Locally the runtime's caps apply (64
+  files, 4 MB each, 16 MB). They apply when a file is written: a write past a
+  cap, or past the run's memory limit (files count against it), throws an error
+  with `code` `ENOSPC` that the code can catch, and is listed in
+  `deniedCapabilities` (for example `artifact:ENOSPC (count 20 >= 20)`). Files
+  written before it still come back.
 - `artifacts: false` (or `"none"`) turns it off for a call: `/artifacts` is
   then refused like any other path.
 - Helpers: `artifactBytes(a)` (Uint8Array), `artifactText(a)` (UTF-8) and
@@ -150,7 +153,7 @@ backoff (200, 400, 800 ms plus jitter, capped at 5 s) or `Retry-After` when sent
 
 ## Inside the sandbox
 
-What evaluated code can use, in both modes (runtime 0.15.3):
+What evaluated code can use, in both modes (runtime 0.15.4):
 
 - **Modules**: Node built-ins (`node:crypto`, `node:zlib`, `node:buffer`, `node:util`,
   `node:events`, `node:stream` and others) and Web APIs (`fetch`, `URL`, `TextEncoder`,

@@ -61,7 +61,7 @@ try {
 - `result.artifacts` lists the files the code wrote under `/artifacts` (see
   [Artifacts](#artifacts)).
 - `uploadCas(bytes)` uploads a `.cas` bundle from `slice pack` (remote only,
-  Pro and Scale plans) and returns `{ casDigest, bytes, modules }`.
+  paid plans) and returns `{ casDigest, bytes, modules }`.
 - `functions.invoke(name, input?, { artifacts? })` runs a function deployed in
   the [console](https://slicevm.com/console/) and returns the eval result plus
   `function: { name, version }` (remote only, console keys with
@@ -103,7 +103,7 @@ await saveArtifacts(res, "./out"); // writes ./out/report.csv
   `skippedArtifacts` with reason `auditedSecret` and named in
   `deniedCapabilities` as `artifact:<name>`. Symlinks are never followed.
 - Caps per run on Slice Cloud: Free 20 files, 2 MB each, 4 MB in total; Pro 50,
-  8 MB, 16 MB; Scale 200, 16 MB, 32 MB. Locally the runtime's caps apply (64
+  8 MB, 16 MB; Growth 100, 12 MB, 24 MB; Scale 200, 16 MB, 32 MB. Locally the runtime's caps apply (64
   files, 4 MB each, 16 MB). They apply when a file is written: a write past a
   cap, or past the run's memory limit (files count against it), throws an error
   with `code` `ENOSPC` that the code can catch, and is listed in
@@ -116,8 +116,8 @@ await saveArtifacts(res, "./out"); // writes ./out/report.csv
 
 #### Kept artifacts (Slice Cloud)
 
-With a console key, files are also kept for a while (Free 1 day, Pro 7, Scale
-30) and each entry carries `id`, `url` (a signed link valid 15 minutes),
+With a console key, files are also kept for a while (Free 1 day, Pro 7,
+Growth 14, Scale 30) and each entry carries `id`, `url` (a signed link valid 15 minutes),
 `urlExpiresAt` and `expiresAt`. `artifacts: "inline"` returns them without
 keeping, `"store"` fails the call when they cannot be kept, and
 `artifactsNotKept` says why files came back inline only (for example `quota`).
@@ -159,8 +159,8 @@ What evaluated code can use, in both modes (runtime 0.15.4):
   `node:events`, `node:stream` and others) and Web APIs (`fetch`, `URL`, `TextEncoder`,
   `crypto.subtle`). There are no npm packages: `import("lodash")` rejects with
   `ERR_MODULE_NOT_FOUND` and `require("lodash")` throws `MODULE_NOT_FOUND`. Bundle
-  dependencies into a `.cas` with `slice pack` and pass `casDigest` (Slice Cloud, Pro and
-  Scale) instead.
+  dependencies into a `.cas` with `slice pack` and pass `casDigest` (Slice Cloud, paid
+  plans) instead.
 - **Result**: the value of a top-level `return` or of the last statement, including `if`,
   `try` and loops, with or without top-level `await`.
 - **Refusals**: a refused network, file, subprocess or environment call throws an error

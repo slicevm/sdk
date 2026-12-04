@@ -201,7 +201,7 @@ killed when your process exits; call `close()` for a graceful shutdown.
 Local mode requires the `slice` binary 0.15 or newer (the client passes
 `--artifacts-dir` to a temporary directory it removes on `close()`). Every call sends the
 hosted defaults (25,000,000 fuel, 4,096 KB) unless you pass your own, and the
-server is started with a fuel ceiling of 250,000,000 so Scale-sized budgets
+server is started with a fuel ceiling of 200,000,000 so Scale-sized budgets
 work; your own `localArgs` flags take precedence.
 
 Differences from the hosted API:

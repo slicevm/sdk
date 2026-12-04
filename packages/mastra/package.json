@@ -1,6 +1,6 @@
 {
   "name": "@slicevm/mastra",
-  "version": "0.15.7",
+  "version": "0.15.8",
   "description": "Mastra code execution tool: run model-written JavaScript and TypeScript in a Slice sandbox, locally or on Slice Cloud.",
   "license": "MIT",
   "repository": {
@@ -47,7 +47,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@slicevm/sdk": "^0.15.7"
+    "@slicevm/sdk": "^0.15.8"
   },
   "peerDependencies": {
     "@mastra/core": "^1.0.0",

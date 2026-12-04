@@ -66,7 +66,7 @@ const DEFAULT_MEMORY_KB = 8_192;
  * 100M fuel and 256 MB). Raise the fuel ceiling to the largest plan cap so Scale-sized budgets
  * behave as they do on the hosted API. Explicit `localArgs` flags win.
  */
-const SERVER_CEILING_ARGS = ["--fuel=250000000"];
+const SERVER_CEILING_ARGS = ["--fuel=200000000"];
 
 interface Pending {
   resolve: (value: unknown) => void;

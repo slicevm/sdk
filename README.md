@@ -206,11 +206,12 @@ See [`@slicevm/cli`](packages/cli) and the [runtime handbook](https://slicevm.co
 | Where code runs | Your machine | Fresh isolate on Slice servers |
 | Sandbox, limits, egress audit | Yes | Yes |
 | Deployed, versioned functions | No | Yes, callable over HTTP and as MCP tools |
-| Precompiled `.cas` bundles | Yes | Pro and Scale |
+| Precompiled `.cas` bundles | Yes | Paid plans |
 | Call log, usage and key management | No | Yes |
 
 Slice Cloud has a **free plan with 25,000 runs a month**, no card required. Pro is $9.99 a
-month for 2,500,000 runs and Scale is $89.99 for 50,000,000. Every plan covers the Sandbox,
+month for 2,500,000 runs, Growth is $49.99 for 20,000,000 and Scale is $89.99 for
+50,000,000. Every plan covers the Sandbox,
 Functions and the hosted MCP server. Details on [Plans and limits](https://slicevm.com/docs/cloud/plans/).
 
 ## Supported platforms

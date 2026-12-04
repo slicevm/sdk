@@ -153,7 +153,7 @@ backoff (200, 400, 800 ms plus jitter, capped at 5 s) or `Retry-After` when sent
 
 ## Inside the sandbox
 
-What evaluated code can use, in both modes (runtime 0.15.4):
+What evaluated code can use, in both modes (runtime 0.15.5):
 
 - **Modules**: Node built-ins (`node:crypto`, `node:zlib`, `node:buffer`, `node:util`,
   `node:events`, `node:stream` and others) and Web APIs (`fetch`, `URL`, `TextEncoder`,

@@ -6,9 +6,15 @@ with deterministic fuel limits, a memory cage, deny-all networking, and egress
 DLP, with nothing to install beyond Node.js 18+.
 
 ```sh
-npx -y @slicevm/mcp                       # local mode: runs on your machine, no account
-SLICE_API_KEY=<key> npx -y @slicevm/mcp   # cloud mode: runs on Slice Cloud
+claude mcp add slice -- npx -y @slicevm/mcp   # Claude Code, one line
+npx -y @slicevm/mcp                           # local mode: runs on your machine, no account
+SLICE_API_KEY=<key> npx -y @slicevm/mcp       # cloud mode: runs on Slice Cloud
 ```
+
+**Your own tools.** Write TypeScript functions and publish them as tools on your own hosted MCP
+server with [`slice cloud deploy`](https://slicevm.com/docs/cloud/cli/) (`npm i -g @slicevm/cli`,
+`slice init my-tools --template=cloud`, `slice cloud signup`, `slice cloud deploy`). Test them
+locally first, with the same names and schemas, with `slice mcp --functions`.
 
 There are two modes:
 

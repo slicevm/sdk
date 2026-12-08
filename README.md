@@ -2,8 +2,8 @@
 
 # Slice SDK, CLI and MCP server
 
-**Run untrusted and AI-generated TypeScript safely, in microseconds.**
-On your machine for free, or on Slice Cloud with one API key.
+**Give your AI a safe place to run code, and publish your own tools, in a minute.**
+On your machine for free, or on Slice Cloud with a free account.
 
 [![CI](https://github.com/slicevm/sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/slicevm/sdk/actions/workflows/ci.yml)
 [![@slicevm/sdk](https://img.shields.io/npm/v/@slicevm/sdk?label=%40slicevm%2Fsdk&color=cb3837)](https://www.npmjs.com/package/@slicevm/sdk)
@@ -36,11 +36,11 @@ This repository holds the npm packages that put it in your hands:
 | Package | Use it for |
 | :--- | :--- |
 | [`@slicevm/mcp`](packages/mcp) | Give Claude, Cursor, VS Code or any MCP client a safe place to run code. |
+| [`@slicevm/cli`](packages/cli) | `slice cloud`: sign up, then deploy TypeScript functions and whole MCP servers from the terminal. Also the local runtime. |
 | [`@slicevm/sdk`](packages/sdk) | Run untrusted code from your Node.js or TypeScript app. Zero dependencies. |
 | [`@slicevm/ai-sdk`](packages/ai-sdk) | A code execution tool for the [AI SDK](https://ai-sdk.dev): models run code in a sandbox. |
 | [`@slicevm/langchain`](packages/langchain) | The same tool for [LangChain.js](https://docs.langchain.com/oss/javascript/langchain/overview) and LangGraph agents. |
 | [`@slicevm/mastra`](packages/mastra) | The same tool for [Mastra](https://mastra.ai) agents. |
-| [`@slicevm/cli`](packages/cli) | The `slice` runtime itself: run, pack and serve TypeScript. No Rust toolchain. |
 
 ## Why Slice
 
@@ -62,17 +62,17 @@ This repository holds the npm packages that put it in your hands:
 - **Replayable.** Seed `Math.random` and `Date.now` to reproduce a run exactly, and roll state
   back with `Slice.checkpoint()` and `Slice.restore()`.
 
-## Quick start
-
-### For AI agents: the MCP server
-
-Runs locally with no account:
+## Start in one line: give your AI agent a sandbox
 
 ```sh
 claude mcp add slice -- npx -y @slicevm/mcp
 ```
 
-Or add it to any MCP client (Claude Desktop, Cursor, Windsurf, VS Code):
+That is all. Your agent can now run TypeScript and JavaScript in a fresh, locked-down isolate
+on your machine, with no account and no network unless you allow it. Ask it to compute,
+parse, transform or test something and it writes and runs the code itself.
+
+Any other MCP client (Claude Desktop, Cursor, Windsurf, VS Code) takes the same command:
 
 ```json
 {
@@ -82,16 +82,45 @@ Or add it to any MCP client (Claude Desktop, Cursor, Windsurf, VS Code):
 }
 ```
 
-Prefer hosted? Point the client at Slice Cloud instead. Your deployed functions show up as
-tools next to `slice_eval_ts`:
+Setup for every client and the tool reference: [`@slicevm/mcp`](packages/mcp).
+
+## Publish your own tools: four commands
+
+Write a TypeScript function, and Slice Cloud serves it over HTTP and as a tool on your own
+hosted MCP server. The free account takes one email, no card:
+
+```sh
+npm i -g @slicevm/cli
+slice init my-tools --template=cloud && cd my-tools
+slice cloud signup        # opens the browser; already have an account? slice cloud login
+slice cloud deploy
+```
+
+The template holds one function and one MCP server that lists it as a tool. `deploy` bundles
+the function with its npm imports, checks that it compiles and runs, and publishes the function
+and the server. Then:
+
+```sh
+slice cloud fn invoke sales_chart --input '{"region":"emea","amounts":[120,240]}'
+slice cloud mcp list      # your server's URL, for any MCP client
+```
+
+Change the code, run `slice cloud deploy` again, and every agent using the server gets the
+new version. In CI, use a deploy-only key: `slice cloud keys create ci --deploy`. Everything
+else (`slice.toml`, local testing, rollbacks, keys): [Slice Cloud from the
+CLI](https://slicevm.com/docs/cloud/cli/).
+
+Hosted, the sandbox and your functions are one MCP endpoint away:
 
 ```sh
 claude mcp add --transport http slice https://api.slicevm.com/mcp \
   --header "Authorization: Bearer $SLICE_API_KEY"
 ```
 
-Setup for every client, OAuth and tool reference: [`@slicevm/mcp`](packages/mcp) and the
-[MCP docs](https://slicevm.com/docs/cloud/mcp/).
+Clients that sign in (claude.ai, Claude Desktop connectors) connect with OAuth instead, with
+no key in a file: [MCP docs](https://slicevm.com/docs/cloud/mcp/).
+
+## Quick start for apps and agent frameworks
 
 ### For apps: the SDK
 
@@ -188,7 +217,7 @@ const agent = new Agent({
 
 Options, files and why it is a tool rather than a workspace sandbox: [`@slicevm/mastra`](packages/mastra).
 
-### For running TypeScript: the CLI
+### For running TypeScript locally: the CLI
 
 ```sh
 npx @slicevm/cli run app.ts           # run a script
@@ -202,10 +231,11 @@ See [`@slicevm/cli`](packages/cli) and the [runtime handbook](https://slicevm.co
 
 | | Local (free) | [Slice Cloud](https://slicevm.com/pricing/) |
 | :--- | :--- | :--- |
-| Account | None | API key from the [console](https://slicevm.com/console/) |
+| Account | None | Free account from `slice cloud signup` or the [console](https://slicevm.com/console/), no card |
 | Where code runs | Your machine | Fresh isolate on Slice servers |
 | Sandbox, limits, egress audit | Yes | Yes |
-| Deployed, versioned functions | No | Yes, callable over HTTP and as MCP tools |
+| Deployed, versioned functions | No | Yes, from `slice cloud deploy` or the console; callable over HTTP and as MCP tools |
+| Your own hosted MCP servers | No | Yes, declared in `slice.toml` or composed in the console |
 | Precompiled `.cas` bundles | Yes | Paid plans |
 | Call log, usage and key management | No | Yes |
 
@@ -233,6 +263,7 @@ and are published from GitHub Actions with npm provenance.
 - [Sandbox](https://slicevm.com/docs/cloud/sandbox/): options, limits and the security model
 - [SDK](https://slicevm.com/docs/cloud/sdk/) and [HTTP API](https://slicevm.com/docs/cloud/api/)
 - [MCP server](https://slicevm.com/docs/cloud/mcp/) and [Functions](https://slicevm.com/docs/cloud/functions/)
+- [Slice Cloud from the CLI](https://slicevm.com/docs/cloud/cli/): sign up, deploy, keys and CI
 - [Runtime handbook](https://slicevm.com/docs/general/) and [benchmarks](https://slicevm.com/docs/general/benchmarks-testing-and-docker-suite/)
 
 Questions and bug reports: [open an issue](https://github.com/slicevm/sdk/issues). Problems in

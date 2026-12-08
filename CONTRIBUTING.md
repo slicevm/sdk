@@ -36,6 +36,8 @@ npm test                                   # local-mode tests skip without a bin
 SLICE_TEST_BINARY=/path/to/slice npm test
 ```
 
+The AI SDK, LangChain and Mastra local tests need `SLICE_TEST_BINARY` even with the sibling build.
+
 `@slicevm/ai-sdk`, `@slicevm/langchain` and `@slicevm/mastra` also have a live check with a real model, for
 changes to the tool's description or output: `AI_GATEWAY_API_KEY=... node packages/<ai-sdk|langchain|mastra>/examples/live-check.mjs`
 (options in each file). The AI Gateway free tier needs a card on file and does not include

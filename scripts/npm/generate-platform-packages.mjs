@@ -63,7 +63,7 @@ for (const t of manifest.targets) {
     `# ${t.packageName}
 
 This package contains the prebuilt \`${t.binaryFile}\` binary of the
-[Slice](${manifest.repository}) runtime for:
+[Slice](https://github.com/slicevm/slice) runtime for:
 
 - os: \`${t.os}\`
 - cpu: \`${t.cpu}\`${libcLine}

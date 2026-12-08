@@ -209,7 +209,7 @@ import { executeCode } from "@slicevm/mastra";
 const agent = new Agent({
   id: "analyst",
   name: "Analyst",
-  instructions: "Use execute_code for calculations.",
+  instructions: "Use the executeCode tool for calculations.",
   model: "openai/gpt-5-mini",
   tools: { executeCode: executeCode() },
 });
@@ -254,9 +254,11 @@ Functions and the hosted MCP server. Details on [Plans and limits](https://slice
 | Windows x64 | `@slicevm/cli-win32-x64-msvc` |
 
 The right binary is installed automatically. Alpine (musl) is not supported yet; use a glibc
-image such as `node:22-bookworm-slim`. Slice Cloud mode works anywhere Node.js 18+ runs.
-All packages share one version, equal to the runtime version printed by `slice --version`,
-and are published from GitHub Actions with npm provenance.
+image such as `node:22-bookworm-slim`. Slice Cloud mode works anywhere Node.js 18+ runs (the
+AI SDK and Mastra tools need Node.js 22, LangChain 20).
+`@slicevm/cli` and the platform packages share the runtime version printed by `slice --version`;
+the libraries have their own patch version on the same release line ([RELEASING.md](RELEASING.md)).
+All are published from GitHub Actions with npm provenance.
 
 ## Documentation
 
@@ -285,6 +287,8 @@ npm test                                   # local-mode tests skip without a bin
 SLICE_TEST_BINARY=/path/to/slice npm test  # or point at any slice binary
 SLICE_BINARY_PATH=../slice/target/release/slice npx slice --help
 ```
+
+The AI SDK, LangChain and Mastra local tests need `SLICE_TEST_BINARY` even with the sibling build.
 
 Text files must be plain ASCII (the micro sign in "µs" is allowed): `npm run check:text`.
 Releases: see [RELEASING.md](RELEASING.md).

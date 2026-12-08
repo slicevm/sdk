@@ -179,6 +179,7 @@ Create a key in the console at https://slicevm.com/console/.
 | `--api-key=<key>` | The same, as a flag. Prefer the env var: command lines are visible in process lists |
 | `--local` | Force local mode even when a key is set |
 | `SLICE_API_URL` (env) | Base URL of the API, default `https://api.slicevm.com` |
+| `SLICE_API_URL` set to a server URL from `slice cloud mcp list` (for example `https://api.slicevm.com/mcp/mcp_...`) | Bridge to one of your named MCP servers; the key needs scope `mcp:<server>` (`slice cloud keys create agent --mcp <server>`) |
 | `--smoke-test` | Check the key and the endpoint: initialize, tools/list, then `slice_eval_ts` with `1 + 1` |
 
 The bridge reads JSON-RPC messages from stdin, sends each one to
@@ -194,7 +195,7 @@ Tools come from Slice Cloud, and `tools/list` shows only what the key's scopes a
 | Tool | Arguments | Purpose |
 | :--- | :--- | :--- |
 | `slice_eval_ts` | `code`, `allowNet?` (hosts), `fuel?`, `memoryKb?`, `timeoutMs?`, `artifacts?` | Run TS/JS in a fresh isolate on Slice Cloud; returns stdout, the return value, error, violation and telemetry. Files written under `/artifacts` come back as images or embedded text (on by default). Needs scope `sandbox:eval` |
-| `fn_<name>` | `input?` | Invoke one of your deployed Slice Functions (a `-` in the name becomes `_`). Needs scope `functions:invoke` or `functions:invoke:<name>` |
+| `fn_<name>` | The function's input schema (its fields are the input), or `input?` when the function has no object schema | Invoke one of your deployed Slice Functions (a `-` in the name becomes `_`). Needs scope `functions:invoke` or `functions:invoke:<name>` |
 
 Each tool call counts as one run on your plan; `initialize` and `tools/list` are
 free. `slice_kv_set`, `slice_kv_get` and `slice_checkpoint` exist only in local

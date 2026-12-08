@@ -4,7 +4,7 @@
 //   AI_MODEL=vercel/openai/gpt-5-mini  the Mastra model id (this default goes through AI Gateway)
 //   SLICE_API_KEY=...                  runs the code on Slice Cloud instead of locally
 //
-// Passes when the model called execute_code, the run succeeded, and the answer has the number.
+// Passes when the model called executeCode, the run succeeded, and the answer has the number.
 import { Agent } from "@mastra/core/agent";
 import { executeCode } from "@slicevm/mastra";
 
@@ -12,7 +12,7 @@ const model = process.env.AI_MODEL ?? "vercel/openai/gpt-5-mini";
 const agent = new Agent({
   id: "live-check",
   name: "Live check",
-  instructions: "Use the execute_code tool for calculations.",
+  instructions: "Use the executeCode tool for calculations.",
   model,
   tools: { executeCode: executeCode() },
 });

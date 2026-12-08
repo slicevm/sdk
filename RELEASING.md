@@ -38,7 +38,8 @@ The `cli-*` packages are deliberately not npm workspaces: their `os`/`cpu` field
 `npm install` fail on every other platform.
 
 To add a target (for example `linux-arm64-gnu`): add one line to `packages/platforms.json`,
-run `npm run npm:generate`, and add a matrix entry in `.github/workflows/release.yml`.
+run `npm run npm:generate`, and add a matrix entry in `.github/workflows/release.yml` and a
+runner in `.github/workflows/published-smoke.yml`.
 
 ## Release
 
@@ -74,7 +75,7 @@ groups, the shared line and the ranges; `ci` runs it.
 
 1. Actions, `release`, Run workflow on `main`. The `version` job checks the committed versions
    and that the runtime tag exists, and decides whether the runtime packages need building;
-   `verify` builds, tests and packs (no cache, clean builds). Only then does the `publish` job
+   `build` compiles the runtime without a build cache; `verify` stages, tests and packs. Only then does the `publish` job
    wait for approval of the `npm` environment (Review deployments): check that `verify` passed
    and approve. Rejecting it ends the run with nothing published. `publish` publishes exactly
    the tarballs `verify` tested, each at its own version; versions already on npm are skipped,
@@ -105,7 +106,8 @@ groups, the shared line and the ranges; `ci` runs it.
   updated (`npx -y npm@11 trust list @slicevm/<pkg>`, `npx -y npm@11 trust github ...`; `npm
   trust` needs npm 11).
 - `stage=true` stages instead of publishing; approve each package on npmjs.com under Staged
-  Packages (or `npm stage approve <id>`) with 2FA.
+  Packages (or `npm stage approve <id>`) with 2FA. The MCP Registry is not updated for a staged
+  release: after approving, run the `mcp-registry` workflow on `main`.
 - A new package needs its first version published once by a maintainer (for example staged
   with a short-lived granular token), then `npx -y npm@11 trust github @slicevm/<pkg> --repo
   slicevm/sdk --file release.yml --env npm --allow-publish`.

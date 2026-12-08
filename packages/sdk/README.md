@@ -32,6 +32,9 @@ try {
 }
 ```
 
+Functions you deploy with [`slice cloud deploy`](https://slicevm.com/docs/cloud/cli/) or the
+console are one call away: `await slice.functions.invoke("sales_chart", { region: "emea", amounts: [120, 240] })`.
+
 ## Mode selection
 
 `createSlice({ apiKey?, baseUrl?, local?, binaryPath?, localArgs?, timeoutMs? })`

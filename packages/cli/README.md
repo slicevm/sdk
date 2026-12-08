@@ -1,8 +1,38 @@
 # @slicevm/cli
 
-Zero-install npm distribution of the [Slice](https://slicevm.com) JS/TS microVM runtime.
-No Rust toolchain needed: the right prebuilt binary is pulled in through
+The [Slice](https://slicevm.com) JS/TS microVM runtime and the `slice cloud` commands, as one
+command, `slice`. No Rust toolchain needed: the right prebuilt binary is pulled in through
 `optionalDependencies`, the same way `esbuild` and `@biomejs/biome` ship.
+
+## Publish a tool for your AI in four commands
+
+```sh
+npm i -g @slicevm/cli
+slice init my-tools --template=cloud && cd my-tools
+slice cloud signup        # free account, no card; opens the browser (slice cloud login if you have one)
+slice cloud deploy
+```
+
+Your TypeScript function is now live on Slice Cloud, over HTTP and as a tool on your own
+hosted MCP server. Run it, see its runs, and find the server's URL for any MCP client:
+
+```sh
+slice cloud fn invoke sales_chart --input '{"region":"emea","amounts":[120,240]}'
+slice cloud fn runs sales_chart
+slice cloud mcp list
+```
+
+| Command | What it does |
+| :--- | :--- |
+| `slice cloud signup`, `login`, `logout`, `whoami` | Account and sign-in (browser, or a device code over SSH with `--device`) |
+| `slice cloud deploy [--dry-run] [--prune]` | Bundle and publish every function and MCP server in `slice.toml` |
+| `slice cloud fn list\|show\|versions\|rollback\|invoke\|runs\|schema` | Functions, including `invoke --local` to run one exactly as the cloud would |
+| `slice cloud mcp list\|show\|create\|update\|delete\|proxy` | Hosted MCP servers, and a stdio bridge for clients that only start commands |
+| `slice cloud keys list\|create\|revoke` | Scoped API keys, for example `keys create ci --deploy` for CI |
+
+Full guide: [Slice Cloud from the CLI](https://slicevm.com/docs/cloud/cli/).
+
+## Run TypeScript locally
 
 ```sh
 npx @slicevm/cli --version
@@ -10,7 +40,7 @@ npx @slicevm/cli run app.ts
 npm i -D @slicevm/cli && npx slice doctor
 ```
 
-The package installs one command, `slice`. With `npx`, use the package name: `npx @slicevm/cli <args>`.
+With `npx`, use the package name: `npx @slicevm/cli <args>`.
 
 ## Commands
 
@@ -22,7 +52,9 @@ The package installs one command, `slice`. With `npx`, use the package name: `np
 | `slice pack <input> <out.cas>` | Precompile a file or folder app into a `.cas` bundle |
 | `slice compile <input> -o <bin>` | Build a standalone executable |
 | `slice serve [target]` | Serve a WinterTC `fetch` handler over HTTP |
-| `slice mcp` | The MCP server behind [`@slicevm/mcp`](https://www.npmjs.com/package/@slicevm/mcp) |
+| `slice mcp` | The MCP server behind [`@slicevm/mcp`](https://www.npmjs.com/package/@slicevm/mcp); `--functions` serves your `slice.toml` functions as local tools |
+| `slice init <dir> --template=cloud` | A Slice Cloud project: one function, one MCP server, a test |
+| `slice cloud ...` | Slice Cloud from the terminal (above) |
 | `slice doctor`, `slice verify-security` | Check the host, and run the 6 containment checks (prototype pollution, file, network, env, fuel, tamper-proof `Slice` bridges) |
 
 Nothing is allowed by default. Grant access per run with `--allow-read`, `--allow-write`,

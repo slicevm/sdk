@@ -6,6 +6,9 @@
 
 - [ ] `@slicevm/sdk`
 - [ ] `@slicevm/mcp`
+- [ ] `@slicevm/ai-sdk`
+- [ ] `@slicevm/langchain`
+- [ ] `@slicevm/mastra`
 - [ ] `@slicevm/cli` or the platform packages
 - [ ] Release scripts or workflows (`scripts/npm`, `.github`)
 - [ ] Documentation only

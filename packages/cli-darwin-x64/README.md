@@ -1,7 +1,7 @@
 # @slicevm/cli-darwin-x64
 
 This package contains the prebuilt `slice` binary of the
-[Slice](https://github.com/slicevm/sdk) runtime for:
+[Slice](https://github.com/slicevm/slice) runtime for:
 
 - os: `darwin`
 - cpu: `x64`

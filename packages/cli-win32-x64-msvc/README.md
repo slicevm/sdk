@@ -1,7 +1,7 @@
 # @slicevm/cli-win32-x64-msvc
 
 This package contains the prebuilt `slice.exe` binary of the
-[Slice](https://github.com/slicevm/sdk) runtime for:
+[Slice](https://github.com/slicevm/slice) runtime for:
 
 - os: `win32`
 - cpu: `x64`

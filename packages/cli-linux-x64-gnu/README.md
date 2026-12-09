@@ -1,7 +1,7 @@
 # @slicevm/cli-linux-x64-gnu
 
 This package contains the prebuilt `slice` binary of the
-[Slice](https://github.com/slicevm/sdk) runtime for:
+[Slice](https://github.com/slicevm/slice) runtime for:
 
 - os: `linux`
 - cpu: `x64`

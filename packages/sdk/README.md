@@ -156,7 +156,7 @@ backoff (200, 400, 800 ms plus jitter, capped at 5 s) or `Retry-After` when sent
 
 ## Inside the sandbox
 
-What evaluated code can use, in both modes (runtime 0.15.5):
+What evaluated code can use, in both modes (runtime 0.16.2):
 
 - **Modules**: Node built-ins (`node:crypto`, `node:zlib`, `node:buffer`, `node:util`,
   `node:events`, `node:stream` and others) and Web APIs (`fetch`, `URL`, `TextEncoder`,
@@ -203,7 +203,7 @@ killed when your process exits; call `close()` for a graceful shutdown.
 
 Local mode requires the `slice` binary 0.15 or newer (the client passes
 `--artifacts-dir` to a temporary directory it removes on `close()`). Every call sends the
-hosted defaults (25,000,000 fuel, 4,096 KB) unless you pass your own, and the
+Free plan's caps (25,000,000 fuel, 8,192 KB) unless you pass your own, and the
 server is started with a fuel ceiling of 200,000,000 so Scale-sized budgets
 work; your own `localArgs` flags take precedence.
 

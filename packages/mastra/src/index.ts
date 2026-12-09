@@ -84,7 +84,7 @@ function defaultDescription(allowNet: string[] | undefined): string {
  * const agent = new Agent({
  *   id: "analyst",
  *   name: "Analyst",
- *   instructions: "Use execute_code for calculations.",
+ *   instructions: "Use the executeCode tool for calculations.",
  *   model: "openai/gpt-5-mini",
  *   tools: { executeCode: executeCode() },
  * });

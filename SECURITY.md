@@ -1,17 +1,21 @@
 # Security Policy
 
-This repository publishes the Slice npm packages: `@slicevm/sdk`, `@slicevm/mcp`, `@slicevm/cli`
-and the `@slicevm/cli-<target>` binary packages. People install them to run untrusted code, so we
+This repository publishes the Slice npm packages: `@slicevm/sdk`, `@slicevm/mcp`,
+`@slicevm/ai-sdk`, `@slicevm/langchain`, `@slicevm/mastra`, `@slicevm/cli` and the
+`@slicevm/cli-<target>` binary packages. People install them to run untrusted code, so we
 treat their integrity and their security boundaries as critical.
 
 ## Supported versions
 
 | Version | Supported |
 | :--- | :--- |
-| `0.15.x` (current) | Yes |
-| `< 0.15.0` | No, upgrade to the latest `0.15.x` |
+| `0.16.x` (current) | Yes |
+| `< 0.16.0` | No, upgrade to the latest `0.16.x` |
 
-All packages share one version with the runtime. Fixes ship as a new patch release of every package.
+The packages form two version groups on one release line: `@slicevm/cli` and the platform
+packages follow the runtime version, and the libraries (`@slicevm/sdk`, `@slicevm/mcp`,
+`@slicevm/ai-sdk`, `@slicevm/langchain`, `@slicevm/mastra`) have their own patch version. A fix
+ships as a new patch release of the group it affects (see [RELEASING.md](RELEASING.md)).
 
 ## What to report here
 

@@ -18,7 +18,7 @@ import { executeCode } from "@slicevm/mastra";
 const agent = new Agent({
   id: "analyst",
   name: "Analyst",
-  instructions: "Use execute_code for calculations and data work.",
+  instructions: "Use the executeCode tool for calculations and data work.",
   model: "openai/gpt-5-mini",
   tools: { executeCode: executeCode() },
 });
@@ -46,14 +46,14 @@ tool: the model sends code, not commands.
 
 | Option | Default | |
 | :--- | :--- | :--- |
-| `fuel`, `memoryKb`, `timeoutMs` | plan maximum on Slice Cloud; 25,000,000 fuel and 4,096 KB locally | Limits per run |
+| `fuel`, `memoryKb`, `timeoutMs` | plan maximum on Slice Cloud; 25,000,000 fuel and 8,192 KB locally | Limits per run |
 | `allowNet` | `[]` | Hosts the code may reach, for example `["api.github.com"]`. The tool description tells the model which |
 | `auditEgress` | | Secrets that must never leave the sandbox, in raw, Base64 or Base64URL form |
 | `artifacts` | `true` | Files written under `/artifacts` come back with the result; `false` refuses that path too |
 | `deterministicSeed` | | Seeds `Math.random` and the clock for reproducible runs |
 | `client` | | A client from `createSlice()` in `@slicevm/sdk`, to share it or call `close()` yourself |
 | `apiKey`, `baseUrl`, `local` | | Used to create the client when `client` is not given |
-| `id` | `execute_code` | The tool id |
+| `id` | `execute_code` | The tool id (the model sees the key you give the tool in `tools`) |
 | `description` | | Replaces the tool description the model sees |
 | `maxOutputChars` | `20000` | Longest console output sent to the model |
 
@@ -106,7 +106,8 @@ for (const step of result.steps) {
 ```
 
 `ExecuteCodeOutput` is exported from `@slicevm/mastra`. On Slice Cloud with a console key, files
-are also kept for 1, 7 or 30 days by plan, and each entry has a signed `url`.
+are also kept for a while (Free 1 day, Pro 7, Growth 14, Scale 30), and each entry has a signed
+`url`.
 
 ## Docs
 

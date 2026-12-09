@@ -40,7 +40,7 @@ and the same tool runs on Slice Cloud.
 
 | Option | Default | |
 | :--- | :--- | :--- |
-| `fuel`, `memoryKb`, `timeoutMs` | plan maximum on Slice Cloud; 25,000,000 fuel and 4,096 KB locally | Limits per run |
+| `fuel`, `memoryKb`, `timeoutMs` | plan maximum on Slice Cloud; 25,000,000 fuel and 8,192 KB locally | Limits per run |
 | `allowNet` | `[]` | Hosts the code may reach, for example `["api.github.com"]`. The tool description tells the model which |
 | `auditEgress` | | Secrets that must never leave the sandbox, in raw, Base64 or Base64URL form |
 | `artifacts` | `true` | Files written under `/artifacts` come back with the result; `false` refuses that path too |
@@ -104,8 +104,8 @@ for (const m of messages) {
 }
 ```
 
-On Slice Cloud with a console key, files are also kept for 1, 7 or 30 days by plan, and each
-entry has a signed `url`.
+On Slice Cloud with a console key, files are also kept for a while (Free 1 day, Pro 7,
+Growth 14, Scale 30), and each entry has a signed `url`.
 
 ### Images to the model
 

@@ -9,8 +9,8 @@ treat their integrity and their security boundaries as critical.
 
 | Version | Supported |
 | :--- | :--- |
-| `0.16.x` (current) | Yes |
-| `< 0.16.0` | No, upgrade to the latest `0.16.x` |
+| `0.17.x` (current) | Yes |
+| `< 0.17.0` | No, upgrade to the latest `0.17.x` |
 
 The packages form two version groups on one release line: `@slicevm/cli` and the platform
 packages follow the runtime version, and the libraries (`@slicevm/sdk`, `@slicevm/mcp`,

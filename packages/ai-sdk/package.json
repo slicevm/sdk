@@ -1,6 +1,6 @@
 {
   "name": "@slicevm/ai-sdk",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "description": "AI SDK code execution tool: run model-written JavaScript and TypeScript in a Slice sandbox, locally or on Slice Cloud.",
   "license": "MIT",
   "repository": {
@@ -49,7 +49,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@slicevm/sdk": "^0.16.1"
+    "@slicevm/sdk": "^0.17.0"
   },
   "peerDependencies": {
     "ai": "^7.0.0"

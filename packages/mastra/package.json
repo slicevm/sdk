@@ -54,9 +54,9 @@
     "zod": "^3.25.0 || ^4.0.0"
   },
   "devDependencies": {
-    "@mastra/core": "^1.86.0",
+    "@mastra/core": "^1.87.0",
     "@types/node": "^26.6.11",
-    "ai": "^7.0.185",
+    "ai": "^7.1.1",
     "typescript": "^7.0.2",
     "zod": "^4.6.7"
   },

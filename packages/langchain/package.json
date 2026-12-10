@@ -1,6 +1,6 @@
 {
   "name": "@slicevm/langchain",
-  "version": "0.17.0",
+  "version": "0.17.1",
   "description": "LangChain.js code execution tool: run model-written JavaScript and TypeScript in a Slice sandbox, locally or on Slice Cloud.",
   "license": "MIT",
   "repository": {
@@ -48,7 +48,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@slicevm/sdk": "^0.17.0"
+    "@slicevm/sdk": "^0.17.1"
   },
   "peerDependencies": {
     "@langchain/core": "^1.0.0"

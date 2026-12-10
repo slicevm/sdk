@@ -20,7 +20,10 @@
 //   @slicevm/sdk optional peer on @slicevm/cli -> the same range
 //   @slicevm/ai-sdk, @slicevm/langchain and @slicevm/mastra dependency on @slicevm/sdk -> ^<libs version>
 //   packages/mcp/server.json (MCP Registry entry) -> libs version and its npm package version;
-//   its name must equal @slicevm/mcp's mcpName (the registry checks the published package)
+//   its name must equal @slicevm/mcp's mcpName (the registry checks the published package).
+//   Its PyPI package (slicevm-mcp, released from slicevm/sdk-python) keeps its own version, set
+//   by hand; --check only requires a valid version (an older line is fine: npm ships a new line
+//   before PyPI does).
 //
 // The lower bound of the @slicevm/cli range is the oldest runtime the libraries were tested with.
 // Raise it (run `libs` again after a `runtime` bump) when a library needs a newer runtime.
@@ -70,7 +73,9 @@ if (args.check) {
   }
   const server = await readJson(serverJson);
   libVersions.set(`server.json ${server.name}`, server.version);
-  for (const p of server.packages ?? []) libVersions.set(`server.json -> ${p.identifier}`, p.version);
+  const npmEntries = (server.packages ?? []).filter((p) => p.registryType === "npm");
+  const otherEntries = (server.packages ?? []).filter((p) => p.registryType !== "npm");
+  for (const p of npmEntries) libVersions.set(`server.json -> ${p.identifier}`, p.version);
 
   console.log("runtime group:");
   for (const [k, v] of runtimeVersions) console.log(`  ${k}: ${v}`);
@@ -103,6 +108,11 @@ if (args.check) {
         if (!ok) errors.push(`${pkg.name} ${field} ${dep} ${range} does not cover ${target}; run \`npm run npm:version -- libs <version>\``);
       }
     }
+  }
+
+  for (const p of otherEntries) {
+    console.log(`server.json -> ${p.registryType} ${p.identifier}: ${p.version} (own version)`);
+    if (!SEMVER.test(p.version ?? "")) errors.push(`server.json ${p.registryType} ${p.identifier} has no valid version`);
   }
 
   const mcp = libPkgs.find((p) => p.name === "@slicevm/mcp");
@@ -154,8 +164,11 @@ if (group === "runtime") {
   }
   const server = await readJson(serverJson);
   server.version = version;
-  for (const p of server.packages ?? []) p.version = version;
+  for (const p of server.packages ?? []) if (p.registryType === "npm") p.version = version;
   await writeJson(serverJson, server);
   console.log(`server.json ${server.name} -> ${version}`);
+  for (const p of server.packages ?? []) {
+    if (p.registryType !== "npm") console.log(`server.json ${p.registryType} ${p.identifier} stays at ${p.version} (set by hand)`);
+  }
   console.log(`@slicevm/cli range in the libraries: ${cliRange}`);
 }

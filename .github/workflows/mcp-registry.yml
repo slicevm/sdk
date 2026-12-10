@@ -5,6 +5,8 @@ name: mcp-registry
 #
 # - release.yml calls it after a normal (not staged) publish, so each npm release is listed.
 #   The registry checks that @slicevm/mcp@<version> on npm has "mcpName": "io.github.slicevm/mcp".
+# - The entry also lists slicevm-mcp from PyPI (slicevm/sdk-python) at the version set by hand in
+#   server.json; the registry checks for "mcp-name: io.github.slicevm/mcp" in its PyPI description.
 # - After a staged release, run it by hand once the packages are approved on npmjs.com.
 # - remote_only lists just the hosted endpoint (api.slicevm.com/mcp), for a version whose npm
 #   package predates mcpName (0.15.1).
@@ -91,6 +93,24 @@ jobs:
           done
           echo "$name@$version still not on npm after 15 minutes; re-run this job later"
           exit 1
+
+      - name: Check the PyPI package
+        # slicevm-mcp is released from slicevm/sdk-python with its own version (set by hand in
+        # server.json). The registry accepts it only when that version's PyPI description contains
+        # "mcp-name: <server name>". It is normally released well before this runs, so check once
+        # and say which side is missing rather than waiting.
+        if: github.event_name != 'pull_request' && inputs.remote_only != true
+        run: |
+          want="$(jq -r '.name' server.json)"
+          jq -r '.packages[] | select(.registryType == "pypi") | "\(.identifier) \(.version)"' server.json |
+          while read -r name version; do
+            desc="$(curl -fsS "https://pypi.org/pypi/$name/$version/json" | jq -r '.info.description // empty')" || {
+              echo "$name $version is not on PyPI; release it from slicevm/sdk-python first, or set an existing version in server.json"; exit 1; }
+            if ! printf '%s' "$desc" | grep -qF "mcp-name: $want"; then
+              echo "$name $version on PyPI has no 'mcp-name: $want' in its description; set a version that has it"; exit 1
+            fi
+            echo "PyPI serves $name $version with mcp-name $want"
+          done
 
       - name: Publish
         if: github.event_name != 'pull_request'

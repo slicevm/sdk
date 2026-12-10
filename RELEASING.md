@@ -95,6 +95,11 @@ groups, the shared line and the ranges; `ci` runs it.
    then publishes. If it still fails, list the version without rebuilding anything: open the
    release run and use "Re-run failed jobs" (only `registry` runs again), or run the
    `mcp-registry` workflow on `main` (it publishes the version in `packages/mcp/server.json`).
+   The entry also lists `slicevm-mcp` from PyPI (released from slicevm/sdk-python). Its version in
+   server.json is set by hand and kept by `npm:version` (an older line is fine; raise it after the
+   PyPI release, and it is listed with the next npm libs release). The registry accepts
+   only a PyPI version whose description contains `mcp-name: io.github.slicevm/mcp` (0.17.1 and
+   later), and the `registry` job stops early if PyPI does not serve it.
    Check: `curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.slicevm"`.
 
 ## npm setup

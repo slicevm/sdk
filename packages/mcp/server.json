@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.slicevm/mcp",
   "title": "Slice",
-  "description": "Sandboxed TypeScript and JavaScript for AI agents: run locally with npx or hosted on Slice Cloud.",
+  "description": "Sandboxed TypeScript and JavaScript for AI agents: run locally (npx or uvx) or on Slice Cloud.",
   "websiteUrl": "https://slicevm.com/docs/cloud/mcp/",
   "repository": {
     "url": "https://github.com/slicevm/sdk",
@@ -22,14 +22,33 @@
       ]
     }
   ],
-  "version": "0.17.0",
+  "version": "0.17.1",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@slicevm/mcp",
-      "version": "0.17.0",
+      "version": "0.17.1",
       "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "SLICE_API_KEY",
+          "description": "Slice Cloud API key (slicevm.com/console). Without it the server runs code locally.",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string"
+        }
+      ]
+    },
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "slicevm-mcp",
+      "version": "0.17.1",
+      "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
       },

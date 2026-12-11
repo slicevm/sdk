@@ -54,10 +54,10 @@
     "@langchain/core": "^1.0.0"
   },
   "devDependencies": {
-    "@langchain/core": "^1.5.1",
-    "@langchain/openai": "^1.8.5",
+    "@langchain/core": "^1.5.2",
+    "@langchain/openai": "^1.8.6",
     "@types/node": "^26.6.11",
-    "langchain": "^1.6.8",
+    "langchain": "^1.6.10",
     "typescript": "^7.0.2"
   },
   "publishConfig": {

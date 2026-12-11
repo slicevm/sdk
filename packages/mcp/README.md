@@ -255,10 +255,11 @@ Cursor (`.cursor/mcp.json`), Windsurf, VS Code and similar clients:
 ## MCP Registry
 
 Listed in the official [MCP Registry](https://registry.modelcontextprotocol.io) as
-`io.github.slicevm/mcp`, with the npm package (local or cloud mode over stdio) and the hosted
-endpoint `https://api.slicevm.com/mcp`. The entry is [`server.json`](https://github.com/slicevm/sdk/blob/main/packages/mcp/server.json); its version
-follows the package version (`npm run npm:version -- libs <version>`), and each release publishes it from the
-`mcp-registry` workflow.
+`io.github.slicevm/mcp`, with the npm package (local or cloud mode over stdio), the same server
+for Python environments ([`slicevm-mcp`](https://pypi.org/project/slicevm-mcp/) on PyPI, `uvx slicevm-mcp`)
+and the hosted endpoint `https://api.slicevm.com/mcp`. The entry is [`server.json`](https://github.com/slicevm/sdk/blob/main/packages/mcp/server.json); its version
+follows the package version (`npm run npm:version -- libs <version>`), the PyPI version is set by hand, and each
+release publishes it from the `mcp-registry` workflow.
 
 ## License
 

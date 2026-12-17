@@ -63,6 +63,16 @@ limits with `--fuel` and `--memory`. Mocks (`Slice.mockFetch`, `Slice.mockWebSoc
 `Slice.mockSocket`) need no network grant, so `slice test` works offline. Full reference:
 [runtime handbook](https://slicevm.com/docs/general/getting-started-and-cli/).
 
+## Update
+
+```sh
+slice upgrade
+```
+
+For a global npm install, `slice upgrade` runs `npm i -g @slicevm/cli@latest`. With `npx`, the
+newest version is fetched on the next run. `slice` also prints a notice when a newer version is
+out.
+
 ## Supported platforms
 
 | Target | os / cpu / libc | Package |

@@ -129,7 +129,7 @@ slice cloud mcp list      # your server's URL, for any MCP client
 Change the code, run `slice cloud deploy` again, and every agent using the server gets the
 new version. In CI, use a deploy-only key: `slice cloud keys create ci --deploy`. Everything
 else (`slice.toml`, local testing, rollbacks, keys): [Slice Cloud from the
-CLI](https://slicevm.com/docs/cloud/cli/).
+CLI][slicevm-docs-cloud-cli].
 
 Hosted, the sandbox and your functions are one MCP endpoint away:
 
@@ -139,7 +139,7 @@ claude mcp add --transport http slice https://api.slicevm.com/mcp \
 ```
 
 Clients that sign in (claude.ai, Claude Desktop connectors) connect with OAuth instead, with
-no key in a file: [MCP docs](https://slicevm.com/docs/cloud/mcp/).
+no key in a file: [MCP docs][slicevm-docs-cloud-mcp].
 
 ## Quick start for apps and agent frameworks
 
@@ -177,7 +177,7 @@ console.log(bad.ok, bad.violation); // false, a WallClockExceeded trap after 300
 ```
 
 Options, errors, retries and local-mode details: [`@slicevm/sdk`](packages/sdk) and the
-[SDK docs](https://slicevm.com/docs/cloud/sdk/).
+[SDK docs][slicevm-docs-cloud-sdk].
 
 ### For AI SDK agents: the code execution tool
 
@@ -246,13 +246,13 @@ npx @slicevm/cli pack . app.cas       # precompile a project into a .cas bundle
 npm i -D @slicevm/cli && npx slice doctor
 ```
 
-See [`@slicevm/cli`](packages/cli) and the [runtime handbook](https://slicevm.com/docs/general/).
+See [`@slicevm/cli`](packages/cli) and the [runtime handbook][slicevm-docs-general].
 
 ## Local or Slice Cloud
 
 | | Local (free) | [Slice Cloud](https://slicevm.com/pricing/) |
 | :--- | :--- | :--- |
-| Account | None | Free account from `slice cloud signup` or the [console](https://slicevm.com/console/), no card |
+| Account | None | Free account from `slice cloud signup` or the [console][slicevm-console], no card |
 | Where code runs | Your machine | Fresh isolate on Slice servers |
 | Sandbox, limits, egress audit | Yes | Yes |
 | Deployed, versioned functions | No | Yes, from `slice cloud deploy` or the console; callable over HTTP and as MCP tools |
@@ -263,7 +263,7 @@ See [`@slicevm/cli`](packages/cli) and the [runtime handbook](https://slicevm.co
 Slice Cloud has a **free plan with 25,000 runs a month**, no card required. Pro is $9.99 a
 month for 1,000,000 runs, Growth is $49.99 for 6,000,000 and Scale is $89.99 for
 20,000,000. Every plan covers the Sandbox,
-Functions and the hosted MCP server. Details on [Plans and limits](https://slicevm.com/docs/cloud/plans/).
+Functions and the hosted MCP server. Details on [Plans and limits][slicevm-docs-cloud-plans].
 
 ## Supported platforms
 
@@ -283,10 +283,10 @@ All are published from GitHub Actions with npm provenance.
 
 ## Documentation
 
-- [Sandbox](https://slicevm.com/docs/cloud/sandbox/): options, limits and the security model
+- [Sandbox][slicevm-docs-cloud-sandbox]: options, limits and the security model
 - [SDK](https://slicevm.com/docs/cloud/sdk/) and [HTTP API](https://slicevm.com/docs/cloud/api/)
 - [MCP server](https://slicevm.com/docs/cloud/mcp/) and [Functions](https://slicevm.com/docs/cloud/functions/)
-- [Slice Cloud from the CLI](https://slicevm.com/docs/cloud/cli/): sign up, deploy, keys and CI
+- [Slice Cloud from the CLI][slicevm-docs-cloud-cli]: sign up, deploy, keys and CI
 - [Runtime handbook](https://slicevm.com/docs/general/) and [benchmarks](https://slicevm.com/docs/general/benchmarks-testing-and-docker-suite/)
 - [Python SDK](https://slicevm.com/docs/cloud/python/) ([slicevm/sdk-python](https://github.com/slicevm/sdk-python))
 
@@ -318,3 +318,11 @@ Releases: see [RELEASING.md](RELEASING.md).
 ## License
 
 [MIT](LICENSE)
+
+[slicevm-console]: https://slicevm.com/console/
+[slicevm-docs-cloud-cli]: https://slicevm.com/docs/cloud/cli/
+[slicevm-docs-cloud-mcp]: https://slicevm.com/docs/cloud/mcp/
+[slicevm-docs-cloud-plans]: https://slicevm.com/docs/cloud/plans/
+[slicevm-docs-cloud-sandbox]: https://slicevm.com/docs/cloud/sandbox/
+[slicevm-docs-cloud-sdk]: https://slicevm.com/docs/cloud/sdk/
+[slicevm-docs-general]: https://slicevm.com/docs/general/

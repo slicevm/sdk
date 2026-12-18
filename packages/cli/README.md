@@ -30,7 +30,7 @@ slice cloud mcp list
 | `slice cloud mcp list\|show\|create\|update\|delete\|proxy` | Hosted MCP servers, and a stdio bridge for clients that only start commands |
 | `slice cloud keys list\|create\|revoke` | Scoped API keys, for example `keys create ci --deploy` for CI |
 
-Full guide: [Slice Cloud from the CLI](https://slicevm.com/docs/cloud/cli/).
+Full guide: [Slice Cloud from the CLI][slicevm-docs-cloud-cli].
 
 ## Run TypeScript locally
 
@@ -61,7 +61,7 @@ Nothing is allowed by default. Grant access per run with `--allow-read`, `--allo
 `--virtual-mount`, `--allow-net`, `--allow-env`, `--allow-exec` and `--allow-ext`, and set
 limits with `--fuel` and `--memory`. Mocks (`Slice.mockFetch`, `Slice.mockWebSocket`,
 `Slice.mockSocket`) need no network grant, so `slice test` works offline. Full reference:
-[runtime handbook](https://slicevm.com/docs/general/getting-started-and-cli/).
+[runtime handbook][slicevm-docs-general-getting-started-and-cli].
 
 ## Update
 
@@ -116,3 +116,6 @@ const bin = binaryPath(); // absolute path, honors SLICE_BINARY_PATH, throws a h
 ## License
 
 MIT
+
+[slicevm-docs-cloud-cli]: https://slicevm.com/docs/cloud/cli/
+[slicevm-docs-general-getting-started-and-cli]: https://slicevm.com/docs/general/getting-started-and-cli/

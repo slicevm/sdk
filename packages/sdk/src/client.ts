@@ -1,7 +1,7 @@
 import { SliceApiError } from "./errors.js";
 import { LocalBackend } from "./local.js";
 import { DEFAULT_BASE_URL, RemoteBackend } from "./remote.js";
-import type { CasUploadResult, FunctionRunPage, KeptArtifact, KeptArtifactPage, SandboxEvalOptions, SandboxResult, ServerTimingEntry } from "./types.js";
+import type { CasUploadResult, FunctionRunPage, KeptArtifact, KeptArtifactPage, SandboxEvalOptions, SandboxResult, SecretInput, SecretList, SecretSetResult, ServerTimingEntry } from "./types.js";
 
 export interface CreateSliceOptions {
   /** API key for the hosted API. Falls back to `process.env.SLICE_API_KEY`. */
@@ -86,6 +86,26 @@ export interface ArtifactsApi {
   deleteRun(runId: string): Promise<number>;
 }
 
+/**
+ * Account secrets on Slice Cloud (remote mode, console keys). Values are sealed on this machine to
+ * the gateway's key before they are sent, and no call returns them. Functions bind secrets by name
+ * in their settings; a run then gets `process.env.NAME`.
+ */
+export interface SecretsApi {
+  /** Names, hosts, modes and use. Needs `account:read`. */
+  list(): Promise<SecretList>;
+  /** Adds a secret or changes one. A new secret needs `value` and `hosts`. Needs `secrets:write`. */
+  set(name: string, input: SecretInput): Promise<SecretSetResult>;
+  /**
+   * Deletes a secret; false when it did not exist. A secret functions use is `409 in_use` unless
+   * `force` (their runs then fail with `secret_missing`). Needs `secrets:write`.
+   */
+  delete(name: string, options?: { force?: boolean }): Promise<boolean>;
+}
+
+/** What the remote transport implements beyond eval and CAS. */
+export type RemoteApis = FunctionsApi & { artifacts: ArtifactsApi; secrets: SecretsApi };
+
 export interface SliceClient {
   readonly mode: "local" | "remote";
   evalSandbox(code: string, options?: EvalCallOptions): Promise<EvalSandboxResult>;
@@ -95,6 +115,8 @@ export interface SliceClient {
   readonly functions: FunctionsApi;
   /** Kept artifacts: list, download, delete. Remote mode only. */
   readonly artifacts: ArtifactsApi;
+  /** Account secrets: list, set, delete. Remote mode only. */
+  readonly secrets: SecretsApi;
   /** Releases resources (stops the local `slice mcp` process). Safe to call twice. */
   close(): Promise<void>;
 }
@@ -104,12 +126,14 @@ export interface Backend {
   readonly mode: "local" | "remote";
   evalSandbox(code: string, options?: EvalCallOptions): Promise<EvalSandboxResult>;
   uploadCas(bytes: Uint8Array | ArrayBuffer): Promise<CasUploadResult>;
-  /** Remote only: functions and kept artifacts. Absent in local mode. */
-  remote?: FunctionsApi & { artifacts: ArtifactsApi };
+  /** Remote only: functions, kept artifacts and secrets. Absent in local mode. */
+  remote?: RemoteApis;
   close(): Promise<void>;
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
+const MAX_SECRET_BYTES = 4096;
 
 /**
  * Creates a client. Mode selection:
@@ -141,6 +165,27 @@ export function createSlice(options: CreateSliceOptions = {}): SliceClient {
   const id = (v: unknown, what: string) => {
     if (typeof v !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(v)) throw new SliceApiError("bad_request", `${JSON.stringify(v)} is not ${what}`);
     return v;
+  };
+
+  const secretName = (n: unknown) => {
+    if (typeof n !== "string" || !SECRET_NAME.test(n)) {
+      throw new SliceApiError("bad_request", `${JSON.stringify(n)} is not a secret name (A to Z, digits and _, starting with a letter, at most 64)`);
+    }
+    return n;
+  };
+  const secretInput = (input: unknown): SecretInput => {
+    if (typeof input !== "object" || input === null) throw new SliceApiError("bad_request", "secrets.set needs { value?, hosts?, mode? }");
+    const { value, hosts, mode } = input as Record<string, unknown>;
+    if (value !== undefined) {
+      if (typeof value !== "string" || value.length === 0) throw new SliceApiError("bad_request", "value must be a non-empty string");
+      if (Buffer.byteLength(value, "utf8") > MAX_SECRET_BYTES) throw new SliceApiError("bad_request", `value is over ${MAX_SECRET_BYTES} bytes`);
+    }
+    if (hosts !== undefined && (!Array.isArray(hosts) || !hosts.every((h) => typeof h === "string"))) {
+      throw new SliceApiError("bad_request", "hosts must be an array of host names");
+    }
+    if (mode !== undefined && mode !== "egress" && mode !== "code") throw new SliceApiError("bad_request", 'mode must be "egress" or "code"');
+    if (value === undefined && hosts === undefined && mode === undefined) throw new SliceApiError("bad_request", "secrets.set needs a value, hosts or a mode");
+    return { value: value as string | undefined, hosts: hosts as string[] | undefined, mode: mode as SecretInput["mode"] };
   };
 
   return {
@@ -180,6 +225,17 @@ export function createSlice(options: CreateSliceOptions = {}): SliceClient {
       },
       async deleteRun(runId) {
         return remote("artifacts.deleteRun").artifacts.deleteRun(id(runId, "a run id"));
+      },
+    },
+    secrets: {
+      async list() {
+        return remote("secrets.list").secrets.list();
+      },
+      async set(n, input) {
+        return remote("secrets.set").secrets.set(secretName(n), secretInput(input));
+      },
+      async delete(n, options) {
+        return remote("secrets.delete").secrets.delete(secretName(n), { force: options?.force === true });
       },
     },
     async close() {

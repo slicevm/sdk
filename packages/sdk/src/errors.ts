@@ -21,6 +21,15 @@ const API_CODES: ReadonlySet<string> = new Set<ApiErrorCode>([
   "overloaded",
   "not_found",
   "internal",
+  "conflict",
+  "in_use",
+  "limit",
+  "no_plan",
+  "stale_key",
+  "unknown_secret",
+  "secret_missing",
+  "secrets_unavailable",
+  "secrets_unconfigured",
 ]);
 
 export function isApiErrorCode(value: unknown): value is ApiErrorCode {
@@ -38,6 +47,8 @@ export function codeForStatus(status: number): ApiErrorCode {
       return "forbidden";
     case 404:
       return "not_found";
+    case 409:
+      return "conflict";
     case 413:
       return "payload_too_large";
     case 429:

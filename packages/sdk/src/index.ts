@@ -9,6 +9,7 @@ export type {
   InvokeOptions,
   InvokeResult,
   RunLogQuery,
+  SecretsApi,
   SliceClient,
 } from "./client.js";
 export { SliceApiError } from "./errors.js";
@@ -31,5 +32,9 @@ export type {
   SandboxEvalOptions,
   SandboxResult,
   SandboxTelemetry,
+  Secret,
+  SecretInput,
+  SecretList,
+  SecretSetResult,
   ServerTimingEntry,
 } from "./types.js";

@@ -1,7 +1,8 @@
 import { SliceApiError, codeForStatus, isApiErrorCode } from "./errors.js";
 import { parseServerTiming } from "./server-timing.js";
-import type { CasUploadResult, EvalRequest, FunctionRunPage, KeptArtifact, KeptArtifactPage, SandboxResult } from "./types.js";
-import type { ArtifactListQuery, ArtifactsApi, Backend, EvalCallOptions, EvalSandboxResult, FunctionsApi, InvokeOptions, InvokeResult, RunLogQuery } from "./client.js";
+import { sealSecret, type SecretsPublicKey } from "./seal.js";
+import type { CasUploadResult, EvalRequest, FunctionRunPage, KeptArtifact, KeptArtifactPage, SandboxResult, SecretInput, SecretList, SecretSetResult } from "./types.js";
+import type { ArtifactListQuery, Backend, EvalCallOptions, EvalSandboxResult, InvokeOptions, InvokeResult, RemoteApis, RunLogQuery } from "./client.js";
 
 export const DEFAULT_BASE_URL = "https://api.slicevm.com";
 const MAX_RETRIES = 3;
@@ -58,6 +59,8 @@ function trimTrailingSlashes(url: string): string {
 export class RemoteBackend implements Backend {
   readonly mode = "remote" as const;
   readonly #config: RemoteConfig;
+  /** The gateway key secrets are sealed to, fetched on first use and again after `409 stale_key`. */
+  #secretsKey: SecretsPublicKey | null = null;
 
   constructor(config: RemoteConfig) {
     this.#config = { ...config, baseUrl: trimTrailingSlashes(config.baseUrl) };
@@ -115,7 +118,16 @@ export class RemoteBackend implements Backend {
     }
   }
 
-  readonly remote: FunctionsApi & { artifacts: ArtifactsApi } = {
+  async #publicKey(refresh: boolean): Promise<SecretsPublicKey> {
+    if (!this.#secretsKey || refresh) {
+      const res = await this.#request("GET", "/v1/manage/secrets/public-key");
+      const body = (await res.json()) as SecretsPublicKey;
+      this.#secretsKey = { keyId: String(body.keyId), publicKey: String(body.publicKey), accountId: String(body.accountId) };
+    }
+    return this.#secretsKey;
+  }
+
+  readonly remote: RemoteApis = {
     invoke: async (name: string, input?: unknown, options: InvokeOptions = {}): Promise<InvokeResult> => {
       const payload: Record<string, unknown> = { input: input ?? null };
       if (options.artifacts !== undefined) payload.artifacts = options.artifacts;
@@ -162,6 +174,37 @@ export class RemoteBackend implements Backend {
       deleteRun: async (runId: string): Promise<number> => {
         const res = await this.#request("DELETE", `/v1/runs/${runId}/artifacts`);
         return ((await res.json()) as { deleted: number }).deleted;
+      },
+    },
+    secrets: {
+      list: async (): Promise<SecretList> => {
+        const res = await this.#request("GET", "/v1/manage/secrets");
+        return (await res.json()) as SecretList;
+      },
+      set: async (name: string, input: SecretInput): Promise<SecretSetResult> => {
+        for (let attempt = 0; ; attempt++) {
+          const payload: Record<string, unknown> = {};
+          if (input.value !== undefined) payload.envelope = sealSecret(await this.#publicKey(attempt > 0), name, input.value);
+          if (input.hosts !== undefined) payload.hosts = input.hosts;
+          if (input.mode !== undefined) payload.mode = input.mode;
+          try {
+            const res = await this.#post(`/v1/manage/secrets/${name}`, JSON.stringify(payload), "application/json");
+            return (await res.json()) as SecretSetResult;
+          } catch (err) {
+            // The gateway key was rotated since it was fetched: fetch it again and seal once more.
+            if (attempt === 0 && input.value !== undefined && err instanceof SliceApiError && err.code === "stale_key") continue;
+            throw err;
+          }
+        }
+      },
+      delete: async (name: string, options: { force?: boolean } = {}): Promise<boolean> => {
+        try {
+          await this.#request("DELETE", `/v1/manage/secrets/${name}${options.force ? "?force=1" : ""}`);
+          return true;
+        } catch (err) {
+          if (err instanceof SliceApiError && err.code === "not_found") return false;
+          throw err;
+        }
       },
     },
   };

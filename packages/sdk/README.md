@@ -138,6 +138,28 @@ Listing and downloading need `artifacts:read`, deleting `artifacts:delete`
 (full access has both). `download` follows the API's redirect to the signed
 storage link without sending your key there. None of these calls is charged.
 
+#### Secrets (Slice Cloud)
+
+Account secrets are API keys and tokens that your functions use without the value
+being in their code. Each secret has a name, the exact hosts its value may be sent
+to, and a mode. In `egress` mode (the default) the code sees a stand-in and the
+value is sent only on requests to those hosts. In `code` mode the code reads the
+value itself; it can still only be sent to those hosts. A function binds secrets by
+name in its settings and reads them as `process.env.NAME`.
+
+```ts
+await slice.secrets.set("OPENAI_API_KEY", { value: process.env.OPENAI_API_KEY!, hosts: ["api.openai.com"] });
+await slice.secrets.set("OPENAI_API_KEY", { hosts: ["api.openai.com", "eu.api.openai.com"] }); // keeps the value
+const { secrets, limit } = await slice.secrets.list(); // names, hosts, modes, usedBy, lastUsedAt
+await slice.secrets.delete("OPENAI_API_KEY"); // 409 in_use while a function uses it; { force: true } deletes anyway
+```
+
+`set` seals the value on your machine to Slice Cloud's key before it is sent, so
+only the machines that run your functions can open it, and no call ever returns
+it. A new secret needs `value` and `hosts`; a change keeps whatever it leaves out.
+Values are at most 4096 bytes. Listing needs `account:read`, `set` and `delete`
+need `secrets:write` (full access has both). None of these calls is charged.
+
 A sandbox violation (fuel, memory, OCap, egress DLP) is not an exception: you get
 `ok: false` and `violation` set, exactly like the HTTP API's `200` response.
 
@@ -146,7 +168,10 @@ A sandbox violation (fuel, memory, OCap, egress DLP) is not an exception: you ge
 Every failure is a `SliceApiError` with `code`, `status`, and `requestId`.
 API codes follow the contract: `bad_request`, `unauthorized`, `forbidden`,
 `payload_too_large`, `rate_limited`, `quota_exceeded`, `overloaded`,
-`not_found`, `internal`. The client adds `timeout`, `network_error`,
+`not_found`, `internal`, and for secrets `conflict`, `in_use`, `limit`,
+`no_plan`, `stale_key`, `unknown_secret`, `secret_missing` (a run of a function
+bound to a deleted secret), `secrets_unavailable` and `secrets_unconfigured`.
+The client adds `timeout`, `network_error`,
 `local_runtime_error`, and `unsupported` (with `status` 0).
 
 Remote mode retries `503 overloaded` up to 3 times and `429 rate_limited` (burst

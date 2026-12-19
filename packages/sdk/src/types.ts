@@ -203,7 +203,17 @@ export type ApiErrorCode =
   | "quota_exceeded"
   | "overloaded"
   | "not_found"
-  | "internal";
+  | "internal"
+  // Account secrets (management API) and runs of functions bound to them.
+  | "conflict"
+  | "in_use"
+  | "limit"
+  | "no_plan"
+  | "stale_key"
+  | "unknown_secret"
+  | "secret_missing"
+  | "secrets_unavailable"
+  | "secrets_unconfigured";
 
 /** Error body returned by the API for every non-2xx response. */
 export interface ApiError {
@@ -211,6 +221,46 @@ export interface ApiError {
     code: ApiErrorCode;
     message: string;
   };
+}
+
+/** An account secret as listed. The value is write-only: no call returns it. */
+export interface Secret {
+  /** The variable the code reads as `process.env.NAME`. */
+  name: string;
+  /** The exact hosts the value may be sent to (1 to 5). */
+  hosts: string[];
+  /** `egress`: the code sees a stand-in and the value is put in only on requests to `hosts`. `code`: the code reads the value. */
+  mode: "egress" | "code";
+  createdAt: string;
+  updatedAt: string;
+  /** Last run that used it (null when never used). */
+  lastUsedAt: string | null;
+  /** Functions bound to it. */
+  usedBy: string[];
+}
+
+/** `slice.secrets.list()`. */
+export interface SecretList {
+  secrets: Secret[];
+  /** The plan's limit on secrets. */
+  limit: number;
+  /** False when secrets are not available to the account. */
+  enabled: boolean;
+}
+
+/** `slice.secrets.set()` input. A new secret needs `value` and `hosts`; a change keeps what it leaves out. */
+export interface SecretInput {
+  /** The value, at most 4096 bytes as UTF-8. Sealed on this machine before it is sent. */
+  value?: string;
+  hosts?: string[];
+  mode?: "egress" | "code";
+}
+
+/** `slice.secrets.set()` result. */
+export interface SecretSetResult {
+  secret: Secret;
+  /** True when the secret was new. */
+  created: boolean;
 }
 
 /** `POST /v1/sandbox/eval` request body. */

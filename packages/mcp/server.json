@@ -47,7 +47,7 @@
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "slicevm-mcp",
-      "version": "0.18.0",
+      "version": "0.18.1",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

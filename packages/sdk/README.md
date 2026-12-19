@@ -50,7 +50,7 @@ console are one call away: `await slice.functions.invoke("sales_chart", { region
 - `evalSandbox(code, options?)` returns `SandboxResult` plus `requestId` and
   `serverTiming`. Options are the contract's `SandboxEvalOptions`
   (`fuel`, `memoryKb`, `timeoutMs`, `allowNet`, `auditEgress`,
-  `deterministicSeed`, `checkpoints`, `artifacts`) plus `casDigest`. On Slice Cloud a run
+  `deterministicSeed`, `checkpoints`, `artifacts`, `secrets`) plus `casDigest`. On Slice Cloud a run
   that asks for nothing gets the plan maximum, and `limits` reports the fuel,
   memory and time it got, plus `limits.artifacts` with the caps on returned files
   (`maxFiles`, `maxFileBytes`, `maxTotalBytes`) when `/artifacts` is on. A request above the plan is reduced to it, and
@@ -160,6 +160,24 @@ it. A new secret needs `value` and `hosts`; a change keeps whatever it leaves ou
 Values are at most 4096 bytes. Listing needs `account:read`, `set` and `delete`
 need `secrets:write` (full access has both). None of these calls is charged.
 
+Code you run with `evalSandbox` can use secrets too (0.18.2 and later): name them in
+`secrets`, and add their hosts to `allowNet`. The key needs `secrets:use`, or
+`secrets:use:<NAME>` for each name (in the console: Sandbox eval only, then a choice
+under Secrets); full access has both.
+
+```ts
+const res = await slice.evalSandbox(
+  `const r = await fetch("https://api.openai.com/v1/models", {
+     headers: { authorization: "Bearer " + process.env.OPENAI_API_KEY },
+   });
+   r.status`,
+  { allowNet: ["api.openai.com"], secrets: ["OPENAI_API_KEY"] },
+);
+```
+
+The code holds a stand-in, so an agent that wrote it never sees the key. A name the
+key may not use is `forbidden`, and one the account lacks is `secret_missing`.
+
 A sandbox violation (fuel, memory, OCap, egress DLP) is not an exception: you get
 `ok: false` and `violation` set, exactly like the HTTP API's `200` response.
 
@@ -169,8 +187,8 @@ Every failure is a `SliceApiError` with `code`, `status`, and `requestId`.
 API codes follow the contract: `bad_request`, `unauthorized`, `forbidden`,
 `payload_too_large`, `rate_limited`, `quota_exceeded`, `overloaded`,
 `not_found`, `internal`, and for secrets `conflict`, `in_use`, `limit`,
-`no_plan`, `stale_key`, `unknown_secret`, `secret_missing` (a run of a function
-bound to a deleted secret), `secrets_unavailable` and `secrets_unconfigured`.
+`no_plan`, `stale_key`, `unknown_secret`, `secret_missing` (a run that names a
+secret the account does not have), `secrets_unavailable` and `secrets_unconfigured`.
 The client adds `timeout`, `network_error`,
 `local_runtime_error`, and `unsupported` (with `status` 0).
 
@@ -245,6 +263,7 @@ Differences from the hosted API:
 | `artifacts` | Same shape as the hosted API; the runtime's own caps apply. Two concurrent calls on one client that write the same artifact name can make one of them fail with `local_runtime_error` |
 | `Slice.kv` | Shared by all calls of one client (the hosted API starts every run empty) |
 | `casDigest`, `uploadCas` | Throw `unsupported` |
+| `secrets` | Throws `unsupported`; use `slice run --env-file=.env --secret=NAME@host` |
 
 ## License
 

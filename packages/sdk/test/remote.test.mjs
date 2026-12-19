@@ -83,6 +83,16 @@ test("evalSandbox sends the contract request and returns the result with timing"
   assert.deepEqual(res.serverTiming[0], { name: "boot", dur: 0.00099, desc: "Cold Boot" });
 });
 
+test("evalSandbox sends secrets by name and surfaces secret_missing", async () => {
+  responses.push(json(200, RESULT));
+  const slice = createSlice({ apiKey: "k" });
+  await slice.evalSandbox("process.env.OPENAI_API_KEY.length", { allowNet: ["api.openai.com"], secrets: ["OPENAI_API_KEY"] });
+  assert.deepEqual(JSON.parse(calls[0].init.body), { code: "process.env.OPENAI_API_KEY.length", options: { allowNet: ["api.openai.com"], secrets: ["OPENAI_API_KEY"] } });
+
+  responses.push(json(409, { error: { code: "secret_missing", message: "secret NOT_THERE is not set" } }));
+  await assert.rejects(slice.evalSandbox("1", { secrets: ["NOT_THERE"] }), (err) => err instanceof SliceApiError && err.code === "secret_missing" && err.status === 409);
+});
+
 test("options are omitted when empty", async () => {
   responses.push(json(200, RESULT));
   await createSlice({ apiKey: "k" }).evalSandbox("x");

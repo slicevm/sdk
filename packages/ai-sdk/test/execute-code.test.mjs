@@ -50,6 +50,15 @@ test("passes the code and the configured limits, never model-chosen ones", async
   assert.match(t.description, /limited to api\.github\.com/);
 });
 
+test("secrets are passed by name and the description names them", async () => {
+  const client = fakeClient({ result: 200 });
+  const t = executeCode({ client, allowNet: ["api.openai.com"], secrets: ["OPENAI_API_KEY"] });
+  await t.execute({ code: "1" }, { toolCallId: "1", messages: [] });
+  assert.deepEqual(client.calls, [{ code: "1", options: { allowNet: ["api.openai.com"], secrets: ["OPENAI_API_KEY"] } }]);
+  assert.match(t.description, /environment holds only process\.env\.OPENAI_API_KEY: /);
+  assert.doesNotMatch(executeCode({ client }).description, /environment holds/);
+});
+
 test("default description says there is no network", () => {
   assert.match(executeCode({ client: fakeClient({}) }).description, /no network access/);
   assert.equal(executeCode({ client: fakeClient({}), description: "custom" }).description, "custom");

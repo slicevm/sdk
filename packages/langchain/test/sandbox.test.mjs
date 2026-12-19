@@ -54,6 +54,15 @@ test("passes the code and the configured limits, never model-chosen ones", async
   assert.match(sandbox.description, /limited to api\.github\.com/);
 });
 
+test("secrets are passed by name and the description names them", async () => {
+  const client = fakeClient({ result: 200 });
+  const sandbox = new SliceSandbox({ client, allowNet: ["api.openai.com"], secrets: ["OPENAI_API_KEY"] });
+  await sandbox.invoke(call("1"));
+  assert.deepEqual(client.calls, [{ code: "1", options: { allowNet: ["api.openai.com"], secrets: ["OPENAI_API_KEY"] } }]);
+  assert.match(sandbox.description, /environment holds only process\.env\.OPENAI_API_KEY: /);
+  assert.doesNotMatch(new SliceSandbox({ client }).description, /environment holds/);
+});
+
 test("name and description defaults, and overrides", () => {
   const sandbox = new SliceSandbox({ client: fakeClient({}) });
   assert.equal(sandbox.name, "execute_code");

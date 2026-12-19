@@ -49,6 +49,7 @@ tool: the model sends code, not commands.
 | `fuel`, `memoryKb`, `timeoutMs` | plan maximum on Slice Cloud; 25,000,000 fuel and 8,192 KB locally | Limits per run |
 | `allowNet` | `[]` | Hosts the code may reach, for example `["api.github.com"]`. The tool description tells the model which |
 | `auditEgress` | | Secrets that must never leave the sandbox, in raw, Base64 or Base64URL form |
+| `secrets` | | Names of your account's [secrets](https://slicevm.com/docs/cloud/secrets/) the code may use as `process.env.NAME` (Slice Cloud, a key with `secrets:use`). Each is sent only to its own hosts, which must also be in `allowNet`. The code, and so the model, sees a stand-in, never the value. The tool description names them |
 | `artifacts` | `true` | Files written under `/artifacts` come back with the result; `false` refuses that path too |
 | `deterministicSeed` | | Seeds `Math.random` and the clock for reproducible runs |
 | `client` | | A client from `createSlice()` in `@slicevm/sdk`, to share it or call `close()` yourself |

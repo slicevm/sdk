@@ -14,7 +14,7 @@ export interface SliceSandboxOptions
   extends ToolParams,
     Pick<
       SandboxEvalOptions,
-      "fuel" | "memoryKb" | "timeoutMs" | "allowNet" | "auditEgress" | "deterministicSeed" | "artifacts"
+      "fuel" | "memoryKb" | "timeoutMs" | "allowNet" | "auditEgress" | "deterministicSeed" | "artifacts" | "secrets"
     > {
   /**
    * A client from `createSlice()`, to share one between tools or close it yourself.
@@ -80,16 +80,20 @@ const INPUT_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-function defaultDescription(allowNet: string[] | undefined): string {
+function defaultDescription(allowNet: string[] | undefined, secrets: string[] | undefined): string {
   const net = allowNet?.length
     ? `Network access is limited to ${allowNet.join(", ")}.`
     : "There is no network access.";
+  // Bound secrets are the only environment the code has; the model sees their names, never values.
+  const env = secrets?.length
+    ? ` The environment holds only ${secrets.map((n) => `process.env.${n}`).join(", ")}: API keys that work in requests to their own services. The code sees a stand-in, never the real value, so use them only in those requests.`
+    : "";
   return [
     "Run JavaScript or TypeScript in an isolated Slice sandbox and get the result.",
     "The result is the value of a top-level return statement or of the last expression; top-level await works (for example return await main();).",
     "console.log output is captured. Each call starts from a clean state: variables from earlier calls are gone.",
     "Node built-ins (node:crypto, node:zlib, node:buffer, node:util and others) and Web APIs (fetch, URL, TextEncoder, crypto.subtle) are available. npm packages are not installed: importing or requiring one fails with a module-not-found error.",
-    `${net} There is no file system, environment or subprocess access, except that files written under /artifacts with node:fs (charts, CSV, reports) are returned.`,
+    `${net} There is no file system, environment or subprocess access, except that files written under /artifacts with node:fs (charts, CSV, reports) are returned.${env}`,
     "A refused call throws an error with a code such as ERR_SLICE_NET_DENIED.",
     "Use it for calculations, data processing and anything that needs exact answers.",
   ].join(" ");
@@ -139,11 +143,12 @@ export class SliceSandbox extends StructuredTool<typeof INPUT_SCHEMA, SliceSandb
       auditEgress,
       deterministicSeed,
       artifacts,
+      secrets,
       ...toolParams
     } = options;
     super(toolParams);
     this.name = name ?? "execute_code";
-    this.description = description ?? defaultDescription(allowNet);
+    this.description = description ?? defaultDescription(allowNet, secrets);
     this.slice = client;
     this.ownsClient = !client;
     this.clientOptions = {};
@@ -158,6 +163,7 @@ export class SliceSandbox extends StructuredTool<typeof INPUT_SCHEMA, SliceSandb
     if (auditEgress !== undefined) evalOptions.auditEgress = auditEgress;
     if (deterministicSeed !== undefined) evalOptions.deterministicSeed = deterministicSeed;
     if (artifacts !== undefined) evalOptions.artifacts = artifacts;
+    if (secrets !== undefined) evalOptions.secrets = secrets;
     this.evalOptions = evalOptions;
     this.imagesToModel = imagesToModel;
     this.maxOutputChars = maxOutputChars;

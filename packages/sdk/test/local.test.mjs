@@ -253,6 +253,7 @@ test("local mode", { skip }, async (t) => {
   await t.test("remote-only features are rejected with typed errors", async () => {
     await assert.rejects(slice.uploadCas(new Uint8Array([1])), (err) => err instanceof SliceApiError && err.code === "unsupported");
     await assert.rejects(slice.evalSandbox("1", { casDigest: "a".repeat(64) }), { code: "unsupported" });
+    await assert.rejects(slice.evalSandbox("1", { secrets: ["OPENAI_API_KEY"] }), { code: "unsupported" });
   });
 });
 

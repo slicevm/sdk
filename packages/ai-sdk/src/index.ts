@@ -13,7 +13,7 @@ import {
 export interface ExecuteCodeOptions
   extends Pick<
     SandboxEvalOptions,
-    "fuel" | "memoryKb" | "timeoutMs" | "allowNet" | "auditEgress" | "deterministicSeed" | "artifacts"
+    "fuel" | "memoryKb" | "timeoutMs" | "allowNet" | "auditEgress" | "deterministicSeed" | "artifacts" | "secrets"
   > {
   /**
    * A client from `createSlice()`, to share one between tools or close it yourself.
@@ -58,16 +58,20 @@ export interface ExecuteCodeOutput {
 
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
-function defaultDescription(allowNet: string[] | undefined): string {
+function defaultDescription(allowNet: string[] | undefined, secrets: string[] | undefined): string {
   const net = allowNet?.length
     ? `Network access is limited to ${allowNet.join(", ")}.`
     : "There is no network access.";
+  // Bound secrets are the only environment the code has; the model sees their names, never values.
+  const env = secrets?.length
+    ? ` The environment holds only ${secrets.map((n) => `process.env.${n}`).join(", ")}: API keys that work in requests to their own services. The code sees a stand-in, never the real value, so use them only in those requests.`
+    : "";
   return [
     "Run JavaScript or TypeScript in an isolated Slice sandbox and get the result.",
     "The result is the value of a top-level return statement or of the last expression; top-level await works (for example return await main();).",
     "console.log output is captured. Each call starts from a clean state: variables from earlier calls are gone.",
     "Node built-ins (node:crypto, node:zlib, node:buffer, node:util and others) and Web APIs (fetch, URL, TextEncoder, crypto.subtle) are available. npm packages are not installed: importing or requiring one fails with a module-not-found error.",
-    `${net} There is no file system, environment or subprocess access, except that files written under /artifacts with node:fs (charts, CSV, reports) are returned.`,
+    `${net} There is no file system, environment or subprocess access, except that files written under /artifacts with node:fs (charts, CSV, reports) are returned.${env}`,
     "A refused call throws an error with a code such as ERR_SLICE_NET_DENIED.",
     "Use it for calculations, data processing and anything that needs exact answers.",
   ].join(" ");
@@ -110,7 +114,7 @@ export function executeCode(options: ExecuteCodeOptions = {}): Tool<ExecuteCodeI
   };
 
   return tool({
-    description: description ?? defaultDescription(evalOptions.allowNet),
+    description: description ?? defaultDescription(evalOptions.allowNet, evalOptions.secrets),
     inputSchema: jsonSchema<ExecuteCodeInput>({
       type: "object",
       properties: {

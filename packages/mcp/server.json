@@ -22,13 +22,13 @@
       ]
     }
   ],
-  "version": "0.17.1",
+  "version": "0.18.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@slicevm/mcp",
-      "version": "0.17.1",
+      "version": "0.18.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
@@ -47,7 +47,7 @@
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "slicevm-mcp",
-      "version": "0.17.1",
+      "version": "0.18.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

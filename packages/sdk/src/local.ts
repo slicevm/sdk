@@ -381,6 +381,9 @@ export class LocalBackend implements Backend {
     if (options.casDigest !== undefined) {
       throw new SliceApiError("unsupported", "casDigest is only supported by the hosted API; run the bundle with `slice run` locally");
     }
+    if (options.secrets?.length) {
+      throw new SliceApiError("unsupported", "secrets are only supported by the hosted API; locally, use `slice run --env-file=.env --secret=NAME@host`");
+    }
 
     const args: Record<string, unknown> = {
       code,

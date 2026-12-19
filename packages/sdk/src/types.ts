@@ -19,6 +19,15 @@ export interface SandboxEvalOptions {
   allowNet?: string[];
   /** Secrets blocked across raw, Base64 and Base64URL egress. */
   auditEgress?: string[];
+  /**
+   * Names of the account's secrets to bind for this run, at most 16 (Slice Cloud, gateway
+   * 0.8.25). Each is `process.env.NAME` in the code and is sent only to the secret's own hosts,
+   * which must also be in `allowNet`; in `egress` mode the code holds a stand-in. Needs a console
+   * key with `secrets:use`, or `secrets:use:<NAME>` for each name (full access has both). A name
+   * the key may not use is `forbidden`, one the account lacks is `secret_missing`; neither is
+   * charged. Local mode throws `unsupported`: run `slice run --secret=NAME@host` instead.
+   */
+  secrets?: string[];
   /** Seeds the PRNG and virtual clock. */
   deterministicSeed?: number;
   /** Allow guest Slice.checkpoint() / Slice.restore() (at most 1,024 per run). Default true. */

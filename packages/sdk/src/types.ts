@@ -103,9 +103,9 @@ export interface FunctionRun {
   /** The `requestId` of the call. */
   runId: string;
   version: number;
-  /** `http`, `console`, `mcp:<server id>` or `script:<server id>`. */
+  /** `http`, `console`, `schedule`, `mcp:<server id>` or `script:<server id>`. */
   via: string;
-  /** The calling key's name. */
+  /** The calling key's name, `console` or `schedule`. */
   key: string;
   ok: boolean;
   /** True when a sandbox limit stopped the run. */
@@ -271,6 +271,90 @@ export interface SecretSetResult {
   /** True when the secret was new. */
   created: boolean;
 }
+
+/**
+ * The second argument a deployed function receives: `export default async (input, ctx: FunctionContext) => ...`.
+ * `schedule` is set only on runs a schedule started (gateway 0.8.26).
+ */
+export interface FunctionContext {
+  /** The function's name. */
+  function: string;
+  /** The version that is running. */
+  version: number;
+  /** The run's id, as in the run log and `X-Slice-Request-Id`. */
+  requestId: string;
+  /** The schedule that started this run, and its slot (ISO 8601, UTC). Use `at` as an idempotency key. */
+  schedule?: { id: string; at: string };
+}
+
+/** A function's schedule: a cron in UTC with a fixed input. */
+export interface Schedule {
+  /** `sch_` and 16 characters. */
+  id: string;
+  /** The function it runs. */
+  function: string;
+  /** Five fields in UTC, or `@hourly`, `@daily`, `@weekly`, `@monthly`. */
+  cron: string;
+  /** The cron in words, for example `every Monday to Friday at 09:00 UTC`. */
+  description: string;
+  /** The fixed input each run gets (null when none). */
+  input: unknown;
+  enabled: boolean;
+  /** Why it is off: `failures` (it paused itself), `plan` (the plan no longer allows it), or null. */
+  pausedReason: "failures" | "plan" | null;
+  /** Failed runs in a row that pause it: 0 (never) to 100, default 3. */
+  pauseAfter: number;
+  /** Failed runs in a row so far. */
+  failures: number;
+  /** The next three runs (ISO 8601), empty while it is off. */
+  next: string[];
+  /** The last run: `status` is `ok`, `error`, `stopped` or `skipped:<reason>`. */
+  lastRun: { at: string; runId: string | null; status: string; error: string | null } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** The plan's schedule limits and how many the account has. */
+export interface ScheduleLimits {
+  schedules: number;
+  /** The shortest interval the plan allows between two runs. */
+  minIntervalMinutes: number;
+  used: number;
+}
+
+/** `slice.schedules.list()`. `limits` is set when listing one function's schedules. */
+export interface ScheduleList {
+  schedules: Schedule[];
+  limits?: ScheduleLimits | null;
+}
+
+/** `slice.schedules.create()` input; `update()` takes any of these fields. */
+export interface ScheduleInput {
+  /** At most 100 characters. */
+  cron: string;
+  /** Any JSON, at most 16 KB. */
+  input?: unknown;
+  /** Default true. */
+  enabled?: boolean;
+  /** 0 (never) to 100, default 3. */
+  pauseAfter?: number;
+}
+
+/** `slice.schedules.preview()`: a cron in words, its next runs and whether the plan allows it. */
+export type CronPreview =
+  | { valid: false; error: string }
+  | {
+      valid: true;
+      cron: string;
+      description: string;
+      /** The next three runs (ISO 8601). */
+      next: string[];
+      /** The shortest gap between two runs (null when it runs once a year or less). */
+      shortestIntervalMinutes: number | null;
+      /** Whether the account's plan allows this interval. */
+      allowed: boolean;
+      minIntervalMinutes: number | null;
+    };
 
 /** `POST /v1/sandbox/eval` request body. */
 export interface EvalRequest {

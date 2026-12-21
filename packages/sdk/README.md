@@ -71,7 +71,8 @@ console are one call away: `await slice.functions.invoke("sales_chart", { region
   `functions:invoke` or `functions:invoke:<name>`).
 - `functions.runs(name, { limit?, before?, status?, via? })` reads the
   function's run log (30 days, newest first) as `{ runs, next, retentionDays,
-  logInputs }`; pass `next` as `before` for the next page. Needs a key with
+  logInputs }`; pass `next` as `before` for the next page. `via` is `all`,
+  `http`, `console`, `schedule`, `mcp` or `script`. Needs a key with
   `runs:read` ("Read run logs and artifacts" in the console). Not charged.
 - `close()` stops the local child process. Safe to call more than once.
 - `parseServerTiming(header)` parses a `Server-Timing` header into
@@ -178,6 +179,43 @@ const res = await slice.evalSandbox(
 The code holds a stand-in, so an agent that wrote it never sees the key. A name the
 key may not use is `forbidden`, and one the account lacks is `secret_missing`.
 
+#### Schedules (Slice Cloud)
+
+A schedule runs a function on a cron, in UTC, with a fixed input (0.18.3 and
+later). Each run is an ordinary run of the function's live version: it counts
+toward your monthly runs and shows in the run log with `via: "schedule"`.
+
+```ts
+const s = await slice.schedules.create("report", { cron: "0 9 * * MON-FRI", input: { team: "sales" } });
+console.log(s.description, s.next); // "every Monday to Friday at 09:00 UTC", the next three runs
+const { schedules, limits } = await slice.schedules.list("report"); // or list() for the whole account
+await slice.schedules.update(s.id, { enabled: false }); // also cron, input, pauseAfter
+await slice.schedules.preview("*/15 * * * *"); // { valid, description, next, allowed, ... }; not stored
+await slice.schedules.delete(s.id);
+const { runs } = await slice.functions.runs("report", { via: "schedule" });
+```
+
+The cron has five fields (minute, hour, day of month, month, day of week) and
+takes `*`, ranges, lists, steps, names (`MON`, `JAN`) and `@hourly`, `@daily`,
+`@weekly`, `@monthly`. A schedule turns itself off after `pauseAfter` failed runs
+in a row (3 by default, 0 never) with `pausedReason: "failures"`; `update(id,
+{ enabled: true })` turns it back on and clears the count. Plans: Free 1 schedule
+at most hourly, Pro 5 every 5 minutes, Growth 20 and Scale 50 every minute; past a
+limit the call fails with `limit`. Listing and `preview` need `account:read`, the
+rest `functions:write`. None of these calls is charged.
+
+In the function, a scheduled run gets the fixed input and `ctx.schedule` with the
+schedule's `id` and the slot's time `at`, a good idempotency key:
+
+```ts
+import type { FunctionContext } from "@slicevm/sdk";
+
+export default async function (input: { team: string }, ctx: FunctionContext) {
+  const day = ctx.schedule?.at.slice(0, 10); // undefined when called any other way
+  return { team: input.team, day };
+}
+```
+
 A sandbox violation (fuel, memory, OCap, egress DLP) is not an exception: you get
 `ok: false` and `violation` set, exactly like the HTTP API's `200` response.
 
@@ -186,7 +224,7 @@ A sandbox violation (fuel, memory, OCap, egress DLP) is not an exception: you ge
 Every failure is a `SliceApiError` with `code`, `status`, and `requestId`.
 API codes follow the contract: `bad_request`, `unauthorized`, `forbidden`,
 `payload_too_large`, `rate_limited`, `quota_exceeded`, `overloaded`,
-`not_found`, `internal`, and for secrets `conflict`, `in_use`, `limit`,
+`not_found`, `internal`, for secrets and schedules `conflict`, `in_use`, `limit`,
 `no_plan`, `stale_key`, `unknown_secret`, `secret_missing` (a run that names a
 secret the account does not have), `secrets_unavailable` and `secrets_unconfigured`.
 The client adds `timeout`, `network_error`,

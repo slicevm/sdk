@@ -1,7 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { SliceApiError, codeForStatus, isApiErrorCode } from "./errors.js";
 import { parseServerTiming } from "./server-timing.js";
 import { sealSecret, type SecretsPublicKey } from "./seal.js";
-import type { CasUploadResult, EvalRequest, FunctionRunPage, KeptArtifact, KeptArtifactPage, SandboxResult, SecretInput, SecretList, SecretSetResult } from "./types.js";
+import type { CasUploadResult, CronPreview, EvalRequest, FunctionRunPage, KeptArtifact, KeptArtifactPage, SandboxResult, Schedule, ScheduleInput, ScheduleList, SecretInput, SecretList, SecretSetResult } from "./types.js";
 import type { ArtifactListQuery, Backend, EvalCallOptions, EvalSandboxResult, InvokeOptions, InvokeResult, RemoteApis, RunLogQuery } from "./client.js";
 
 export const DEFAULT_BASE_URL = "https://api.slicevm.com";
@@ -66,8 +67,8 @@ export class RemoteBackend implements Backend {
     this.#config = { ...config, baseUrl: trimTrailingSlashes(config.baseUrl) };
   }
 
-  async #post(path: string, body: string | Uint8Array | ArrayBuffer, contentType: string): Promise<Response> {
-    return this.#request("POST", path, body, contentType);
+  async #post(path: string, body: string | Uint8Array | ArrayBuffer, contentType: string, headers?: Record<string, string>): Promise<Response> {
+    return this.#request("POST", path, body, contentType, "follow", headers);
   }
 
   /** One API call with retries on 503 and on `429 rate_limited`; throws `SliceApiError` otherwise. */
@@ -77,6 +78,7 @@ export class RemoteBackend implements Backend {
     body?: string | Uint8Array | ArrayBuffer,
     contentType?: string,
     redirect: "follow" | "manual" = "follow",
+    headers: Record<string, string> = {},
   ): Promise<Response> {
     const url = `${this.#config.baseUrl}${path}`;
     for (let attempt = 0; ; attempt++) {
@@ -88,6 +90,7 @@ export class RemoteBackend implements Backend {
             authorization: `Bearer ${this.#config.apiKey}`,
             ...(contentType ? { "content-type": contentType } : {}),
             accept: "application/json",
+            ...headers,
           },
           ...(body !== undefined ? { body } : {}),
           redirect,
@@ -205,6 +208,34 @@ export class RemoteBackend implements Backend {
           if (err instanceof SliceApiError && err.code === "not_found") return false;
           throw err;
         }
+      },
+    },
+    schedules: {
+      list: async (fn?: string): Promise<ScheduleList> => {
+        const res = await this.#request("GET", fn === undefined ? "/v1/manage/schedules" : `/v1/manage/functions/${fn}/schedules`);
+        return (await res.json()) as ScheduleList;
+      },
+      create: async (fn: string, input: ScheduleInput): Promise<Schedule> => {
+        // One key per call: a retry after a 503 cannot add the schedule twice.
+        const res = await this.#post(`/v1/manage/functions/${fn}/schedules`, JSON.stringify(input), "application/json", { "idempotency-key": randomUUID() });
+        return ((await res.json()) as { schedule: Schedule }).schedule;
+      },
+      update: async (id: string, changes: Partial<ScheduleInput>): Promise<Schedule> => {
+        const res = await this.#post(`/v1/manage/schedules/${id}`, JSON.stringify(changes), "application/json");
+        return ((await res.json()) as { schedule: Schedule }).schedule;
+      },
+      delete: async (id: string): Promise<boolean> => {
+        try {
+          await this.#request("DELETE", `/v1/manage/schedules/${id}`);
+          return true;
+        } catch (err) {
+          if (err instanceof SliceApiError && err.code === "not_found") return false;
+          throw err;
+        }
+      },
+      preview: async (cron: string): Promise<CronPreview> => {
+        const res = await this.#request("GET", `/v1/manage/schedules/preview${qs({ cron })}`);
+        return (await res.json()) as CronPreview;
       },
     },
   };

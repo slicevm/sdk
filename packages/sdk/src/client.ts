@@ -1,7 +1,7 @@
 import { SliceApiError } from "./errors.js";
 import { LocalBackend } from "./local.js";
 import { DEFAULT_BASE_URL, RemoteBackend } from "./remote.js";
-import type { CasUploadResult, FunctionRunPage, KeptArtifact, KeptArtifactPage, SandboxEvalOptions, SandboxResult, SecretInput, SecretList, SecretSetResult, ServerTimingEntry } from "./types.js";
+import type { CasUploadResult, CronPreview, FunctionRunPage, KeptArtifact, KeptArtifactPage, SandboxEvalOptions, SandboxResult, Schedule, ScheduleInput, ScheduleList, SecretInput, SecretList, SecretSetResult, ServerTimingEntry } from "./types.js";
 
 export interface CreateSliceOptions {
   /** API key for the hosted API. Falls back to `process.env.SLICE_API_KEY`. */
@@ -52,7 +52,7 @@ export interface RunLogQuery {
   /** The `next` value of the previous page. */
   before?: string;
   status?: "all" | "ok" | "failed" | "stopped";
-  via?: "all" | "http" | "console" | "mcp" | "script";
+  via?: "all" | "http" | "console" | "schedule" | "mcp" | "script";
 }
 
 export interface ArtifactListQuery {
@@ -103,8 +103,30 @@ export interface SecretsApi {
   delete(name: string, options?: { force?: boolean }): Promise<boolean>;
 }
 
+/**
+ * Schedules on Slice Cloud (remote mode, console keys): run a function on a cron, in UTC, with a
+ * fixed input. Each run is an ordinary metered run, logged with `via: "schedule"`. Plans: Free 1
+ * schedule at most hourly, Pro 5 every 5 minutes, Growth 20 and Scale 50 every minute; past a
+ * limit the call fails with `limit`.
+ */
+export interface SchedulesApi {
+  /** Every schedule of the account, or one function's with the plan's `limits`. Needs `account:read`. */
+  list(fn?: string): Promise<ScheduleList>;
+  /** Adds a schedule to a function. Needs `functions:write`. */
+  create(fn: string, input: ScheduleInput): Promise<Schedule>;
+  /**
+   * Changes any of `cron`, `input`, `enabled`, `pauseAfter`. Turning a schedule on clears its
+   * failure count. Needs `functions:write`.
+   */
+  update(id: string, changes: Partial<ScheduleInput>): Promise<Schedule>;
+  /** Deletes a schedule; false when it did not exist. Needs `functions:write`. */
+  delete(id: string): Promise<boolean>;
+  /** The cron in words, its next three runs and whether the plan allows it. Not stored. Needs `account:read`. */
+  preview(cron: string): Promise<CronPreview>;
+}
+
 /** What the remote transport implements beyond eval and CAS. */
-export type RemoteApis = FunctionsApi & { artifacts: ArtifactsApi; secrets: SecretsApi };
+export type RemoteApis = FunctionsApi & { artifacts: ArtifactsApi; secrets: SecretsApi; schedules: SchedulesApi };
 
 export interface SliceClient {
   readonly mode: "local" | "remote";
@@ -117,6 +139,8 @@ export interface SliceClient {
   readonly artifacts: ArtifactsApi;
   /** Account secrets: list, set, delete. Remote mode only. */
   readonly secrets: SecretsApi;
+  /** Function schedules: list, create, update, delete, preview. Remote mode only. */
+  readonly schedules: SchedulesApi;
   /** Releases resources (stops the local `slice mcp` process). Safe to call twice. */
   close(): Promise<void>;
 }
@@ -126,7 +150,7 @@ export interface Backend {
   readonly mode: "local" | "remote";
   evalSandbox(code: string, options?: EvalCallOptions): Promise<EvalSandboxResult>;
   uploadCas(bytes: Uint8Array | ArrayBuffer): Promise<CasUploadResult>;
-  /** Remote only: functions, kept artifacts and secrets. Absent in local mode. */
+  /** Remote only: functions, kept artifacts, secrets and schedules. Absent in local mode. */
   remote?: RemoteApis;
   close(): Promise<void>;
 }
@@ -134,6 +158,9 @@ export interface Backend {
 const DEFAULT_TIMEOUT_MS = 30_000;
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 const MAX_SECRET_BYTES = 4096;
+const SCHEDULE_ID = /^sch_[a-z2-7]{16}$/;
+const MAX_CRON_LENGTH = 100;
+const MAX_SCHEDULE_INPUT_BYTES = 16 * 1024;
 
 /**
  * Creates a client. Mode selection:
@@ -188,6 +215,41 @@ export function createSlice(options: CreateSliceOptions = {}): SliceClient {
     return { value: value as string | undefined, hosts: hosts as string[] | undefined, mode: mode as SecretInput["mode"] };
   };
 
+  const scheduleId = (v: unknown) => {
+    if (typeof v !== "string" || !SCHEDULE_ID.test(v)) throw new SliceApiError("bad_request", `${JSON.stringify(v)} is not a schedule id (sch_...)`);
+    return v;
+  };
+  const cron = (v: unknown) => {
+    if (typeof v !== "string" || v.trim().length === 0 || v.length > MAX_CRON_LENGTH) {
+      throw new SliceApiError("bad_request", `cron must be a non-empty string of at most ${MAX_CRON_LENGTH} characters`);
+    }
+    return v;
+  };
+  const scheduleInput = (v: unknown, partial: boolean): Partial<ScheduleInput> => {
+    if (typeof v !== "object" || v === null) throw new SliceApiError("bad_request", "a schedule needs { cron, input?, enabled?, pauseAfter? }");
+    const { cron: c, input, enabled, pauseAfter } = v as Record<string, unknown>;
+    const out: Partial<ScheduleInput> = {};
+    if (c !== undefined || !partial) out.cron = cron(c);
+    if (input !== undefined) {
+      const text = JSON.stringify(input);
+      if (text === undefined) throw new SliceApiError("bad_request", "input must be JSON");
+      if (Buffer.byteLength(text, "utf8") > MAX_SCHEDULE_INPUT_BYTES) throw new SliceApiError("bad_request", "input is limited to 16 KB of JSON");
+      out.input = input;
+    }
+    if (enabled !== undefined) {
+      if (typeof enabled !== "boolean") throw new SliceApiError("bad_request", "enabled must be true or false");
+      out.enabled = enabled;
+    }
+    if (pauseAfter !== undefined) {
+      if (typeof pauseAfter !== "number" || !Number.isInteger(pauseAfter) || pauseAfter < 0 || pauseAfter > 100) {
+        throw new SliceApiError("bad_request", "pauseAfter must be a whole number from 0 (never pause) to 100");
+      }
+      out.pauseAfter = pauseAfter;
+    }
+    if (partial && Object.keys(out).length === 0) throw new SliceApiError("bad_request", "schedules.update needs cron, input, enabled or pauseAfter");
+    return out;
+  };
+
   return {
     mode: backend.mode,
     async evalSandbox(code, callOptions) {
@@ -236,6 +298,23 @@ export function createSlice(options: CreateSliceOptions = {}): SliceClient {
       },
       async delete(n, options) {
         return remote("secrets.delete").secrets.delete(secretName(n), { force: options?.force === true });
+      },
+    },
+    schedules: {
+      async list(fn) {
+        return remote("schedules.list").schedules.list(fn === undefined ? undefined : name(fn));
+      },
+      async create(fn, input) {
+        return remote("schedules.create").schedules.create(name(fn), scheduleInput(input, false) as ScheduleInput);
+      },
+      async update(scheduleIdValue, changes) {
+        return remote("schedules.update").schedules.update(scheduleId(scheduleIdValue), scheduleInput(changes, true));
+      },
+      async delete(scheduleIdValue) {
+        return remote("schedules.delete").schedules.delete(scheduleId(scheduleIdValue));
+      },
+      async preview(c) {
+        return remote("schedules.preview").schedules.preview(cron(c));
       },
     },
     async close() {

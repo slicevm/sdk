@@ -37,16 +37,24 @@ packages/mastra/                  Mastra tool (executeCode) on @slicevm/sdk ^<li
 The `cli-*` packages are deliberately not npm workspaces: their `os`/`cpu` fields would make
 `npm install` fail on every other platform.
 
-To add a target (for example `linux-arm64-gnu`): add one line to `packages/platforms.json`,
-run `npm run npm:generate`, and add a matrix entry in `.github/workflows/release.yml` and a
-runner in `.github/workflows/published-smoke.yml`.
+The binaries are not compiled here: they are the runtime's GitHub release assets
+(slicevm/slice, tag `v<version>`), named by `asset` in `packages/platforms.json`.
+`scripts/npm/fetch-runtime-assets.sh` downloads each one and checks its SHA-256, its build
+attestation (`gh attestation verify`, signed by slicevm/slice's `release.yml` at that tag) and,
+on Linux, that it needs no glibc newer than `glibc` (2.35). `ci` uses the same checks for the
+linux x64 binary it tests with.
+
+To add a target the runtime releases: add one line to `packages/platforms.json` (with its
+`asset`), run `npm run npm:generate`, add an entry to the `check` matrix in
+`.github/workflows/release.yml` and a runner in `.github/workflows/published-smoke.yml`, and
+publish the new package's first version by hand before the release (see "npm setup").
 
 ## Release
 
 The release workflow takes no version: it publishes the versions committed on `main` and skips
 any that are already on npm. When the runtime group's version (`packages/cli/package.json`) is not
-on npm yet, it builds that runtime tag `v<version>` for every target; otherwise it builds nothing
-and tests the libraries against the published runtime release. So the version bump comes first,
+on npm yet, it packages that runtime release's binaries for every target; otherwise it packages
+no binaries and tests the libraries against the published runtime release. So the version bump comes first,
 through a pull request (`main` accepts no direct pushes). `npm run npm:check-versions` checks both
 groups, the shared line and the ranges; `ci` runs it.
 
@@ -75,7 +83,8 @@ groups, the shared line and the ranges; `ci` runs it.
 
 1. Actions, `release`, Run workflow on `main`. The `version` job checks the committed versions
    and that the runtime tag exists, and decides whether the runtime packages need building;
-   `build` compiles the runtime without a build cache; `verify` stages, tests and packs. Only then does the `publish` job
+   `fetch` downloads and checks the runtime release assets; `check` runs each binary on a
+   runner of its own platform (`--version` and a small `slice run`); `verify` stages, tests and packs. Only then does the `publish` job
    wait for approval of the `npm` environment (Review deployments): check that `verify` passed
    and approve. Rejecting it ends the run with nothing published. `publish` publishes exactly
    the tarballs `verify` tested, each at its own version; versions already on npm are skipped,
@@ -122,6 +131,13 @@ groups, the shared line and the ranges; `ci` runs it.
   by hand from the runtime's `slice-macos-x86_64.tar.gz` (SHA-256 checked), packed with the
   binary at mode 0755 (a tarball packed on Windows loses the executable bit), then trusted.
   `@slicevm/cli` lists it from the next release (0.15.1); CI builds it on `macos-15-intel`.
+- `@slicevm/cli-linux-arm64-gnu` and `@slicevm/cli-win32-arm64-msvc` were added with runtime
+  0.18.2, the first runtime release with arm64 assets. Their 0.18.2 must exist before the release
+  can publish them: run the release with `dry_run=true`, download its `npm-dist` artifact (packed
+  on Linux, so the binary keeps mode 0755), publish the two tarballs by hand once
+  (`npm publish ./slicevm-cli-linux-arm64-gnu-0.18.2.tgz --access public`, same for
+  `win32-arm64-msvc`, with 2FA), trust both as above, then run the release normally; it skips
+  the two and publishes the rest with provenance.
 - `@slicevm/ai-sdk` was added after 0.15.1. It has no binary and depends on `@slicevm/sdk` at the
   same version, so its 0.15.1 can be published by hand once from `main` (`npm run build -w
   packages/ai-sdk`, then `npm publish ./packages/ai-sdk --access public` with 2FA), then trusted
@@ -137,5 +153,6 @@ groups, the shared line and the ranges; `ci` runs it.
 ## macOS signing
 
 Unsigned binaries downloaded by npm are not quarantined by Gatekeeper, but signing is still
-recommended. With an Apple Developer ID, add `codesign --sign "Developer ID Application: ..."
---options runtime` and `xcrun notarytool submit` steps to the macOS build job before upload.
+recommended. The binaries come from the runtime release, so signing (`codesign --sign
+"Developer ID Application: ..." --options runtime` and `xcrun notarytool submit`) belongs in the
+runtime's release workflow; the packages then carry the signed binaries unchanged.

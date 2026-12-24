@@ -250,11 +250,96 @@ test("local mode", { skip }, async (t) => {
     assert.equal(next.result, false);
   });
 
+  await t.test("hostCalls: the code calls named handlers and gets their results (runtime 0.18.2)", { skip: needs("0.18.2") }, async () => {
+    const seen = [];
+    const res = await slice.evalSandbox(
+      `const sum = await Slice.hostCall("add", { a: 2, b: 3 });
+       const user = await Slice.hostCall("tools/lookup", { id: 7 });
+       const none = await Slice.hostCall("noop");
+       return { sum, user, none };`,
+      {
+        hostCalls: {
+          add: (p) => p.a + p.b,
+          "tools/lookup": async (p, call) => {
+            seen.push([call.name, p]);
+            await new Promise((r) => setTimeout(r, 20));
+            return { id: p.id, name: "Ada" };
+          },
+          noop: (p) => {
+            seen.push(["noop", p]);
+          },
+        },
+      },
+    );
+    assert.equal(res.ok, true, JSON.stringify(res));
+    assert.deepEqual(res.result, { sum: 5, user: { id: 7, name: "Ada" }, none: null });
+    assert.deepEqual(seen, [["tools/lookup", { id: 7 }], ["noop", null]]);
+  });
+
+  await t.test("hostCalls: handler errors and unknown names reach the code as errors (runtime 0.18.2)", { skip: needs("0.18.2") }, async () => {
+    const res = await slice.evalSandbox(
+      `const out = {};
+       try { await Slice.hostCall("fail", 1) } catch (e) { out.fail = e.message }
+       try { await Slice.hostCall("toString") } catch (e) { out.unknown = e.code }
+       try { await Slice.hostCall("big") } catch (e) { out.big = e.message }
+       return out;`,
+      {
+        hostCalls: {
+          fail: () => {
+            throw new Error("quota exceeded");
+          },
+          big: () => 1n,
+        },
+      },
+    );
+    assert.equal(res.ok, true, JSON.stringify(res));
+    assert.equal(res.result.fail, "quota exceeded");
+    assert.equal(res.result.unknown, "ERR_SLICE_EXT_DENIED");
+    assert.ok(res.deniedCapabilities.some((d) => d.includes("hostCall:toString")), JSON.stringify(res.deniedCapabilities));
+    assert.match(res.result.big, /host call result is not JSON/);
+    // Without hostCalls the code has no bridge at all.
+    const plain = await slice.evalSandbox(`try { await Slice.hostCall("fail") } catch (e) { return e.code }`);
+    assert.equal(plain.result, "ERR_SLICE_EXT_DENIED");
+  });
+
+  await t.test("hostCalls: concurrent runs each reach their own handlers (runtime 0.18.2)", { skip: needs("0.18.2") }, async () => {
+    const runs = Array.from({ length: 6 }, (_, i) =>
+      i % 3 === 2
+        ? slice.evalSandbox(`${i}`)
+        : slice.evalSandbox(`return await Slice.hostCall("who", ${i})`, {
+            hostCalls: { who: async (p) => (await new Promise((r) => setTimeout(r, 5 * (6 - i))), `run ${i} got ${p}`) },
+          }),
+    );
+    const results = (await Promise.all(runs)).map((r) => r.result);
+    assert.deepEqual(results, ["run 0 got 0", "run 1 got 1", 2, "run 3 got 3", "run 4 got 4", 5]);
+  });
+
+  await t.test("hostCalls: options are checked before the run", async () => {
+    await assert.rejects(slice.evalSandbox("1", { hostCalls: { a: 1 } }), { code: "bad_request" });
+    await assert.rejects(slice.evalSandbox("1", { hostCalls: { "a b": () => 1 } }), { code: "bad_request" });
+    await assert.rejects(slice.evalSandbox("1", { hostCalls: [() => 1] }), { code: "bad_request" });
+    await assert.rejects(slice.evalSandbox("1", { hostCalls: { a: () => 1 }, deterministicSeed: 7 }), { code: "unsupported" });
+  });
+
   await t.test("remote-only features are rejected with typed errors", async () => {
     await assert.rejects(slice.uploadCas(new Uint8Array([1])), (err) => err instanceof SliceApiError && err.code === "unsupported");
     await assert.rejects(slice.evalSandbox("1", { casDigest: "a".repeat(64) }), { code: "unsupported" });
     await assert.rejects(slice.evalSandbox("1", { secrets: ["OPENAI_API_KEY"] }), { code: "unsupported" });
   });
+});
+
+test("a host call handler that never returns is bounded by the client timeoutMs", { skip: skip || needs("0.18.2") }, async () => {
+  const slice = createSlice({ local: true, binaryPath, timeoutMs: 1500 });
+  try {
+    await assert.rejects(
+      slice.evalSandbox(`await Slice.hostCall("hang"); 1`, { hostCalls: { hang: () => new Promise(() => {}) } }),
+      { code: "timeout" },
+    );
+    // The stuck process was killed; the next call starts a new one.
+    assert.equal((await slice.evalSandbox("2")).result, 2);
+  } finally {
+    await slice.close();
+  }
 });
 
 test("a missing binary gives a local_runtime_error", { skip }, async () => {

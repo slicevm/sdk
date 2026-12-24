@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SliceApiError } from "./errors.js";
-import type { Backend, EvalCallOptions, EvalSandboxResult } from "./client.js";
+import type { Backend, EvalCallOptions, EvalSandboxResult, HostCallHandler } from "./client.js";
 import type { Artifact, CasUploadResult, SandboxTelemetry, SkippedArtifact } from "./types.js";
 
 const require = createRequire(import.meta.url);
@@ -72,6 +72,15 @@ interface Pending {
   resolve: (value: unknown) => void;
   reject: (err: Error) => void;
   timer: NodeJS.Timeout;
+  /** Handlers for `slice/hostCall` requests the server sends while this request runs. */
+  hostCalls?: Record<string, HostCallHandler>;
+}
+
+/** A request from `slice mcp` to the client (runtime 0.18.2 sends `slice/hostCall`). */
+interface ServerRequest {
+  id: string | number;
+  method: string;
+  params?: { name?: unknown; payload?: unknown };
 }
 
 // Children alive in this process, killed synchronously on exit so none are orphaned.
@@ -174,13 +183,17 @@ class McpSession {
       const line = this.#buffer.slice(0, newline).trim();
       this.#buffer = this.#buffer.slice(newline + 1);
       if (!line) continue;
-      let msg: { id?: unknown; result?: unknown; error?: { code?: number; message?: string } };
+      let msg: { id?: unknown; method?: unknown; result?: unknown; error?: { code?: number; message?: string } };
       try {
         msg = JSON.parse(line);
       } catch {
         continue; // Not a JSON-RPC frame; ignore.
       }
-      if (typeof msg.id !== "number") continue; // Notification or id-less parse error.
+      if (typeof msg?.method === "string") {
+        if (typeof msg.id === "string" || typeof msg.id === "number") this.#onServerRequest(msg as ServerRequest);
+        continue; // Notifications from the server are not used.
+      }
+      if (typeof msg?.id !== "number") continue; // Id-less parse error.
       const pending = this.#pending.get(msg.id);
       if (!pending) continue;
       this.#settle(msg.id);
@@ -190,6 +203,46 @@ class McpSession {
         pending.resolve(msg.result);
       }
     }
+  }
+
+  /**
+   * The server runs one request at a time, in the order they were written, so a `slice/hostCall`
+   * belongs to the oldest request still open (Map order is insertion order, and requests are
+   * written in the same tick they are added). It blocks until this reply arrives.
+   */
+  #onServerRequest(msg: ServerRequest): void {
+    const reply = (body: { result: unknown } | { error: { code: number; message: string } }) => {
+      if (this.#exited) return; // The run timed out or the process died; nothing is waiting.
+      let line: string;
+      try {
+        line = JSON.stringify({ jsonrpc: "2.0", id: msg.id, ...body });
+      } catch (err) {
+        line = JSON.stringify({
+          jsonrpc: "2.0",
+          id: msg.id,
+          error: { code: -32000, message: `host call result is not JSON: ${(err as Error).message}` },
+        });
+      }
+      this.#child.stdin.write(`${line}\n`);
+    };
+    if (msg.method !== "slice/hostCall") {
+      reply({ error: { code: -32601, message: `method not found: ${msg.method}` } });
+      return;
+    }
+    const name = typeof msg.params?.name === "string" ? msg.params.name : "";
+    const handlers = this.#pending.values().next().value?.hostCalls;
+    const handler = handlers && Object.hasOwn(handlers, name) ? handlers[name] : undefined;
+    if (!handler) {
+      reply({ error: { code: -32601, message: `no host call handler named ${JSON.stringify(name)}` } });
+      return;
+    }
+    const payload = msg.params?.payload ?? null;
+    Promise.resolve()
+      .then(() => handler(payload, { name }))
+      .then(
+        (result) => reply({ result: result === undefined ? null : result }),
+        (err: unknown) => reply({ error: { code: -32000, message: err instanceof Error ? err.message : String(err) } }),
+      );
   }
 
   #settle(id: number): void {
@@ -209,7 +262,7 @@ class McpSession {
     }
   }
 
-  request(method: string, params: unknown, timeoutMs = 30_000): Promise<unknown> {
+  request(method: string, params: unknown, timeoutMs = 30_000, hostCalls?: Record<string, HostCallHandler>): Promise<unknown> {
     if (this.#exited) return Promise.reject(new SliceApiError("local_runtime_error", "slice mcp is not running"));
     const id = this.#nextId++;
     return new Promise((resolve, reject) => {
@@ -220,7 +273,7 @@ class McpSession {
         this.#pending.delete(id);
         this.kill();
       }, timeoutMs);
-      this.#pending.set(id, { resolve, reject, timer });
+      this.#pending.set(id, { resolve, reject, timer, hostCalls });
       setRef(this.#child, true);
       this.#send({ jsonrpc: "2.0", id, method, params });
     });
@@ -384,6 +437,10 @@ export class LocalBackend implements Backend {
     if (options.secrets?.length) {
       throw new SliceApiError("unsupported", "secrets are only supported by the hosted API; locally, use `slice run --env-file=.env --secret=NAME@host`");
     }
+    const hostCalls = options.hostCalls && Object.keys(options.hostCalls).length ? options.hostCalls : undefined;
+    if (hostCalls && options.deterministicSeed !== undefined) {
+      throw new SliceApiError("unsupported", "hostCalls cannot be used with deterministicSeed: the runtime refuses Slice.hostCall in deterministic runs");
+    }
 
     const args: Record<string, unknown> = {
       code,
@@ -397,6 +454,7 @@ export class LocalBackend implements Backend {
     if (options.deterministicSeed !== undefined) args.deterministicSeed = options.deterministicSeed;
     if (options.checkpoints !== undefined) args.checkpoints = options.checkpoints;
     if (options.timeoutMs !== undefined) args.timeoutMs = options.timeoutMs;
+    if (hostCalls) args.hostCalls = Object.keys(hostCalls);
     const mode = options.artifacts ?? true;
     if (mode !== true && mode !== false && mode !== "inline" && mode !== "none") {
       throw new SliceApiError("unsupported", `artifacts ${JSON.stringify(mode)} is not available in local mode; use true or false`);
@@ -405,7 +463,7 @@ export class LocalBackend implements Backend {
     args.artifacts = mode === true || mode === "inline";
 
     const session = await this.#getSession();
-    const result = (await session.request("tools/call", { name: "slice_eval_ts", arguments: args }, this.#config.timeoutMs)) as {
+    const result = (await session.request("tools/call", { name: "slice_eval_ts", arguments: args }, this.#config.timeoutMs, hostCalls)) as {
       content?: ContentBlock[];
     };
     const first = result?.content?.[0];

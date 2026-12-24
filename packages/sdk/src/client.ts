@@ -21,10 +21,27 @@ export interface CreateSliceOptions {
   timeoutMs?: number;
 }
 
+/**
+ * A function the sandboxed code can call with `Slice.hostCall(name, payload)` (local mode,
+ * runtime 0.18.2). `payload` is whatever JSON the code sent (`null` for none): treat it as
+ * untrusted input and validate it. The return value (or resolved value) goes back to the code as
+ * JSON, `undefined` as `null`; a thrown error rejects the code's `Slice.hostCall` with an `Error`
+ * carrying the same message, so put nothing in it the code should not see.
+ */
+export type HostCallHandler = (payload: unknown, call: { name: string }) => unknown;
+
 /** Per-call options: the contract's `SandboxEvalOptions` plus the top-level `casDigest`. */
 export interface EvalCallOptions extends SandboxEvalOptions {
   /** 64 hex digest of a bundle uploaded with `uploadCas` (remote mode only). */
   casDigest?: string;
+  /**
+   * Local mode only (runtime 0.18.2): functions the code may call by name with
+   * `Slice.hostCall(name, payload)`, over the `slice mcp` stdio pipe, with no network access
+   * needed. Any other name is refused inside the sandbox (`ERR_SLICE_EXT_DENIED`). Calls run one at
+   * a time; the client's `timeoutMs` covers the run including the time spent in handlers.
+   * Not with `deterministicSeed`. Slice Cloud throws `unsupported`.
+   */
+  hostCalls?: Record<string, HostCallHandler>;
 }
 
 /** `SandboxResult` plus transport metadata. */
@@ -161,6 +178,19 @@ const MAX_SECRET_BYTES = 4096;
 const SCHEDULE_ID = /^sch_[a-z2-7]{16}$/;
 const MAX_CRON_LENGTH = 100;
 const MAX_SCHEDULE_INPUT_BYTES = 16 * 1024;
+const HOST_CALL_NAME = /^[A-Za-z0-9_.:/-]{1,128}$/;
+
+function checkHostCalls(hostCalls: unknown): void {
+  if (typeof hostCalls !== "object" || hostCalls === null || Array.isArray(hostCalls)) {
+    throw new SliceApiError("bad_request", "hostCalls must be an object of name: function");
+  }
+  for (const [name, handler] of Object.entries(hostCalls)) {
+    if (!HOST_CALL_NAME.test(name)) {
+      throw new SliceApiError("bad_request", `hostCalls name ${JSON.stringify(name)} must be 1 to 128 letters, digits or _ . : / -`);
+    }
+    if (typeof handler !== "function") throw new SliceApiError("bad_request", `hostCalls.${name} must be a function`);
+  }
+}
 
 /**
  * Creates a client. Mode selection:
@@ -257,6 +287,7 @@ export function createSlice(options: CreateSliceOptions = {}): SliceClient {
       if (typeof code !== "string" || code.length === 0) {
         throw new SliceApiError("bad_request", "code must be a non-empty string");
       }
+      if (callOptions?.hostCalls !== undefined) checkHostCalls(callOptions.hostCalls);
       return backend.evalSandbox(code, callOptions);
     },
     async uploadCas(bytes) {

@@ -1,13 +1,16 @@
 {
-  "$comment": "Single source of truth for the native binary packages. Run `node scripts/npm/generate-platform-packages.mjs` after editing. Adding a target is one line in `targets`.",
+  "$comment": "Single source of truth for the native binary packages. Run `node scripts/npm/generate-platform-packages.mjs` after editing. Adding a target is one line in `targets`. `asset` is the runtime release asset (slicevm/slice, tag v<version>) the binary comes from; `glibc` is the newest glibc a Linux binary may require.",
   "scope": "@slicevm",
   "packagePrefix": "cli-",
   "binaryName": "slice",
   "repository": "https://github.com/slicevm/sdk",
+  "glibc": "2.35",
   "targets": [
-    { "target": "linux-x64-gnu", "os": "linux", "cpu": "x64", "libc": "glibc", "rustTriple": "x86_64-unknown-linux-gnu" },
-    { "target": "darwin-arm64", "os": "darwin", "cpu": "arm64", "rustTriple": "aarch64-apple-darwin" },
-    { "target": "darwin-x64", "os": "darwin", "cpu": "x64", "rustTriple": "x86_64-apple-darwin" },
-    { "target": "win32-x64-msvc", "os": "win32", "cpu": "x64", "rustTriple": "x86_64-pc-windows-msvc" }
+    { "target": "linux-x64-gnu", "os": "linux", "cpu": "x64", "libc": "glibc", "rustTriple": "x86_64-unknown-linux-gnu", "asset": "slice-linux-x86_64.tar.gz" },
+    { "target": "linux-arm64-gnu", "os": "linux", "cpu": "arm64", "libc": "glibc", "rustTriple": "aarch64-unknown-linux-gnu", "asset": "slice-linux-aarch64.tar.gz" },
+    { "target": "darwin-arm64", "os": "darwin", "cpu": "arm64", "rustTriple": "aarch64-apple-darwin", "asset": "slice-macos-aarch64.tar.gz" },
+    { "target": "darwin-x64", "os": "darwin", "cpu": "x64", "rustTriple": "x86_64-apple-darwin", "asset": "slice-macos-x86_64.tar.gz" },
+    { "target": "win32-x64-msvc", "os": "win32", "cpu": "x64", "rustTriple": "x86_64-pc-windows-msvc", "asset": "slice-windows-x86_64.zip" },
+    { "target": "win32-arm64-msvc", "os": "win32", "cpu": "arm64", "rustTriple": "aarch64-pc-windows-msvc", "asset": "slice-windows-aarch64.zip" }
   ]
 }

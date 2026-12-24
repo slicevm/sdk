@@ -78,10 +78,14 @@ out.
 | Target | os / cpu / libc | Package |
 | :--- | :--- | :--- |
 | `linux-x64-gnu` | linux / x64 / glibc | `@slicevm/cli-linux-x64-gnu` |
+| `linux-arm64-gnu` | linux / arm64 / glibc | `@slicevm/cli-linux-arm64-gnu` |
 | `darwin-arm64` | darwin / arm64 | `@slicevm/cli-darwin-arm64` |
 | `darwin-x64` | darwin / x64 | `@slicevm/cli-darwin-x64` |
 | `win32-x64-msvc` | win32 / x64 | `@slicevm/cli-win32-x64-msvc` |
+| `win32-arm64-msvc` | win32 / arm64 | `@slicevm/cli-win32-arm64-msvc` |
 
+The Linux binaries need glibc 2.35 or later (Ubuntu 22.04, Debian 12). Each binary is the
+runtime's own release binary, checked against its build attestation before it is packaged.
 musl-based Linux (Alpine) is not supported yet; use a glibc image such as
 `node:22-bookworm-slim`. On an unsupported host the wrapper exits with code 1
 and prints the list above.

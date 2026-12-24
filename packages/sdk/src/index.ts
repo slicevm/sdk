@@ -6,6 +6,7 @@ export type {
   EvalCallOptions,
   EvalSandboxResult,
   FunctionsApi,
+  HostCallHandler,
   InvokeOptions,
   InvokeResult,
   RunLogQuery,

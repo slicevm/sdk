@@ -241,7 +241,10 @@ export class RemoteBackend implements Backend {
   };
 
   async evalSandbox(code: string, options: EvalCallOptions = {}): Promise<EvalSandboxResult> {
-    const { casDigest, ...sandboxOptions } = options;
+    const { casDigest, hostCalls, ...sandboxOptions } = options;
+    if (hostCalls !== undefined) {
+      throw new SliceApiError("unsupported", "hostCalls run only in local mode (createSlice({ local: true })); Slice Cloud refuses Slice.hostCall");
+    }
     const request: EvalRequest = { code };
     if (casDigest !== undefined) request.casDigest = casDigest;
     if (Object.keys(sandboxOptions).length > 0) request.options = sandboxOptions;

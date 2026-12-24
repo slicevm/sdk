@@ -7,7 +7,7 @@ export interface SandboxEvalOptions {
    * are the plan's. Local mode: default 25,000,000.
    */
   fuel?: number;
-  /** Memory cage in kilobytes; every object, array and string counts. Cloud: default and maximum are the plan's. Local mode: default 4,096. */
+  /** Memory cage in kilobytes; every object, array and string counts. Cloud: default and maximum are the plan's. Local mode: default 8,192. */
   memoryKb?: number;
   /**
    * Wall-clock limit of the run in milliseconds (runtime 0.14.3). Cloud: default and maximum are

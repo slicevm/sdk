@@ -50,7 +50,8 @@ console are one call away: `await slice.functions.invoke("sales_chart", { region
 - `evalSandbox(code, options?)` returns `SandboxResult` plus `requestId` and
   `serverTiming`. Options are the contract's `SandboxEvalOptions`
   (`fuel`, `memoryKb`, `timeoutMs`, `allowNet`, `auditEgress`,
-  `deterministicSeed`, `checkpoints`, `artifacts`, `secrets`) plus `casDigest`. On Slice Cloud a run
+  `deterministicSeed`, `checkpoints`, `artifacts`, `secrets`) plus `casDigest` and, in local
+  mode, `hostCalls` (see [Host calls](#host-calls-local-mode)). On Slice Cloud a run
   that asks for nothing gets the plan maximum, and `limits` reports the fuel,
   memory and time it got, plus `limits.artifacts` with the caps on returned files
   (`maxFiles`, `maxFileBytes`, `maxTotalBytes`) when `/artifacts` is on. A request above the plan is reduced to it, and
@@ -267,6 +268,8 @@ What evaluated code can use, in both modes (runtime 0.18.0):
   `Slice.restore(id)` roll back `Slice.kv` and the virtual file system, not variables.
 - **Tamper resistance**: `Slice`, `Slice.kv` and the runtime's internal bridges are frozen;
   code cannot replace them.
+- **Host calls**: `Slice.hostCall(name, payload)` reaches a function of your program in
+  local mode only (see [Host calls](#host-calls-local-mode)). Slice Cloud refuses it.
 
 ## Remote mode
 
@@ -302,6 +305,48 @@ Differences from the hosted API:
 | `Slice.kv` | Shared by all calls of one client (the hosted API starts every run empty) |
 | `casDigest`, `uploadCas` | Throw `unsupported` |
 | `secrets` | Throws `unsupported`; use `slice run --env-file=.env --secret=NAME@host` |
+| `hostCalls` | Local only (runtime 0.18.2); Slice Cloud throws `unsupported` |
+
+### Host calls (local mode)
+
+With runtime 0.18.2 or newer, the code can call functions of your program by name, for
+example to reach your tools while the sandbox has no network access at all:
+
+```ts
+const slice = createSlice({ local: true });
+const res = await slice.evalSandbox(
+  `const hits = await Slice.hostCall("search", { q: "slice" });
+   return hits.length;`,
+  {
+    hostCalls: {
+      search: async (payload) => {
+        const { q } = payload as { q: string }; // Untrusted: validate before use.
+        return searchIndex(q);
+      },
+    },
+  },
+);
+```
+
+- The call travels over the `slice mcp` stdio pipe; no host or port is opened, so
+  `allowNet` can stay empty.
+- Only the names you pass are callable. Any other name, and every name in a call without
+  `hostCalls`, is refused inside the sandbox with `ERR_SLICE_EXT_DENIED` and listed in
+  `deniedCapabilities`.
+- `payload` is whatever JSON the code sent (`null` for none). It comes from the code you are
+  sandboxing, so validate it like any other untrusted input. The second argument is
+  `{ name }`.
+- The handler's return value, awaited, goes back to the code as JSON (`undefined` becomes
+  `null`). A value that is not JSON (a `BigInt`, a cycle) and a thrown error reject the code's
+  `Slice.hostCall` with an `Error` carrying the message, so keep secrets out of error
+  messages.
+- Calls run one at a time, also under `Promise.all`. The payload may be up to 1 MiB and the
+  result up to 2 MiB.
+- Time spent in a handler does not count against the run's own `timeoutMs` or fuel; the
+  client's `timeoutMs` (default 30,000) bounds the whole run. A handler that never settles
+  ends the call with a `timeout` error and the `slice mcp` process is restarted.
+- Not with `deterministicSeed` (throws `unsupported`): the runtime refuses host calls in
+  deterministic runs. Nested `Slice.evalSandbox` children cannot use them.
 
 ## License
 

@@ -206,6 +206,11 @@ test("empty code is rejected client-side", async () => {
   assert.equal(calls.length, 0);
 });
 
+test("hostCalls are local only: Slice Cloud mode throws unsupported without a request", async () => {
+  await assert.rejects(createSlice({ apiKey: "k" }).evalSandbox("1", { hostCalls: { a: () => 1 } }), { code: "unsupported" });
+  assert.equal(calls.length, 0);
+});
+
 test("closed clients reject new calls", async () => {
   const slice = createSlice({ apiKey: "k" });
   await slice.close();

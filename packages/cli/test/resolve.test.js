@@ -3,7 +3,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { binaryPath, supportedTargets, currentTarget } = require("../lib/index.js");
+const fs = require("node:fs");
+const os = require("node:os");
+const { binaryPath, supportedTargets } = require("../lib/index.js");
 
 const BIN = path.join(__dirname, "..", "bin", "slice.js");
 
@@ -54,14 +56,16 @@ test("bin passes args and inherits stdio", () => {
 });
 
 test("unsupported or uninstalled platform prints the supported list", (t) => {
+  // A copy outside the repo has no node_modules to find a platform package in, so this runs
+  // whether or not this machine has one installed.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "slice-cli-test-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const sub of ["bin", "lib"]) fs.cpSync(path.join(__dirname, "..", sub), path.join(dir, sub), { recursive: true });
   const env = { ...process.env };
   delete env.SLICE_BINARY_PATH;
-  const res = spawnSync(process.execPath, [BIN, "--version"], { env, encoding: "utf8" });
-  if (res.status === 0) {
-    t.skip(`platform package for ${currentTarget()?.target} is installed with a binary`);
-    return;
-  }
-  assert.equal(res.status, 1);
+  delete env.NODE_PATH;
+  const res = spawnSync(process.execPath, [path.join(dir, "bin", "slice.js"), "--version"], { env, encoding: "utf8" });
+  assert.equal(res.status, 1, res.stdout + res.stderr);
   assert.match(res.stderr, /Supported platforms:/);
   assert.match(res.stderr, /win32-x64-msvc/);
   assert.match(res.stderr, /SLICE_BINARY_PATH/);

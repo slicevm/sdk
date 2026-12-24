@@ -269,13 +269,16 @@ Functions and the hosted MCP server. Details on [Plans and limits][slicevm-docs-
 
 | Platform | Binary package |
 | :--- | :--- |
-| Linux x64 (glibc) | `@slicevm/cli-linux-x64-gnu` |
+| Linux x64 (glibc 2.35 or later) | `@slicevm/cli-linux-x64-gnu` |
+| Linux arm64 (glibc 2.35 or later) | `@slicevm/cli-linux-arm64-gnu` |
 | macOS Apple Silicon | `@slicevm/cli-darwin-arm64` |
 | macOS Intel | `@slicevm/cli-darwin-x64` |
 | Windows x64 | `@slicevm/cli-win32-x64-msvc` |
+| Windows arm64 | `@slicevm/cli-win32-arm64-msvc` |
 
-The right binary is installed automatically. Alpine (musl) is not supported yet; use a glibc
-image such as `node:22-bookworm-slim`. Slice Cloud mode works anywhere Node.js 18+ runs (the
+The right binary is installed automatically. The binaries are the runtime's own release
+binaries, checked against their build attestations before they are packaged. Alpine (musl) is
+not supported yet; use a glibc image such as `node:22-bookworm-slim`. Slice Cloud mode works anywhere Node.js 18+ runs (the
 AI SDK and Mastra tools need Node.js 22, LangChain 20).
 `@slicevm/cli` and the platform packages share the runtime version printed by `slice --version`;
 the libraries have their own patch version on the same release line ([RELEASING.md](RELEASING.md)).

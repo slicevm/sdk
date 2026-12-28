@@ -222,6 +222,39 @@ jobs:
           STAGE: ${{ inputs.stage }}
         run: |
           cd npm-dist
+          # npm logs why a trusted-publishing token exchange failed only at verbose level, in its
+          # debug log; print those lines so a 404 on publish explains itself.
+          npm_log_hint() {
+            log="$(ls -t ~/.npm/_logs/*-debug-0.log 2>/dev/null | head -1)"
+            [ -n "$log" ] && grep -iE "oidc|trusted|exchange|provenance|http fetch PUT" "$log" | tail -20 || true
+          }
+          publish_one() {
+            local tgz="$1" name="$2" version="$3"
+            if [ "$STAGE" = "true" ]; then
+              npm stage publish "./$tgz" --provenance --access public
+              return
+            fi
+            npm publish "./$tgz" --provenance --access public && return 0
+            npm_log_hint
+            # The registry can finish a publish after the client has given up: npm then fails
+            # with 409 "Cannot publish over previously staged version" and the version appears
+            # within a minute (0.18.3). Count it as published only when the registry holds
+            # exactly this tarball, with provenance.
+            local want got="" prov
+            want="$(sha1sum "$tgz" | cut -d' ' -f1)"
+            for _ in $(seq 1 20); do
+              got="$(npm view "$name@$version" dist.shasum 2>/dev/null || true)"
+              [ -n "$got" ] && break
+              sleep 15
+            done
+            prov="$(npm view "$name@$version" dist.attestations.provenance.predicateType 2>/dev/null || true)"
+            if [ "$got" != "$want" ] || [ -z "$prov" ]; then
+              echo "::error::$name@$version: publish failed and the registry has shasum '${got:-none}' (want $want), provenance '${prov:-none}'"
+              return 1
+            fi
+            echo "::warning::$name@$version: npm publish reported an error, but the registry has this tarball (sha1 $got) with provenance"
+          }
+          failed=""
           while read -r tgz; do
             # Each package publishes its own version (the runtime and libs groups differ).
             pkg="$(tar -xOzf "$tgz" package/package.json)"
@@ -229,28 +262,27 @@ jobs:
             version="$(node -p 'JSON.parse(process.argv[1]).version' "$pkg")"
             if npm view "$name@$version" version >/dev/null 2>&1; then
               echo "$name@$version is already published, skipping"
-            elif [ "$STAGE" = "true" ]; then
-              npm stage publish "./$tgz" --provenance --access public
-            elif ! npm publish "./$tgz" --provenance --access public; then
-              # The registry can finish a publish after the client has given up: npm then fails
-              # with 409 "Cannot publish over previously staged version" and the version appears
-              # within a minute (0.18.3, every package). Carry on only when the registry holds
-              # exactly this tarball, with provenance; anything else fails the release as before.
-              want="$(sha1sum "$tgz" | cut -d' ' -f1)"
-              got=""
-              for _ in $(seq 1 20); do
-                got="$(npm view "$name@$version" dist.shasum 2>/dev/null || true)"
-                [ -n "$got" ] && break
-                sleep 15
-              done
-              prov="$(npm view "$name@$version" dist.attestations.provenance.predicateType 2>/dev/null || true)"
-              if [ "$got" != "$want" ] || [ -z "$prov" ]; then
-                echo "::error::$name@$version: publish failed and the registry has shasum '${got:-none}' (want $want), provenance '${prov:-none}'"
-                exit 1
-              fi
-              echo "::warning::$name@$version: npm publish reported an error, but the registry has this tarball (sha1 $got) with provenance"
+              continue
             fi
+            case "$name" in
+              @slicevm/cli-*)
+                # Platform packages: try them all, so one run shows every package that fails.
+                publish_one "$tgz" "$name" "$version" || failed="$failed $name"
+                ;;
+              *)
+                # @slicevm/cli and the libs only after every platform package is on the registry.
+                if [ -n "$failed" ]; then
+                  echo "::error::not publishing $name or anything after it: failed platform packages:$failed"
+                  exit 1
+                fi
+                publish_one "$tgz" "$name" "$version"
+                ;;
+            esac
           done < order.txt
+          if [ -n "$failed" ]; then
+            echo "::error::failed platform packages:$failed"
+            exit 1
+          fi
 
   registry:
     # Lists the new @slicevm/mcp version in the MCP Registry. A staged release is not public

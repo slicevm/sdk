@@ -1,6 +1,6 @@
 {
   "name": "@slicevm/cli-linux-arm64-gnu",
-  "version": "0.18.2",
+  "version": "0.18.3",
   "description": "The linux-arm64-gnu native binary for the Slice runtime. Install @slicevm/cli instead of this package.",
   "license": "MIT",
   "repository": {

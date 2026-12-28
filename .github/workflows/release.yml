@@ -231,8 +231,24 @@ jobs:
               echo "$name@$version is already published, skipping"
             elif [ "$STAGE" = "true" ]; then
               npm stage publish "./$tgz" --provenance --access public
-            else
-              npm publish "./$tgz" --provenance --access public
+            elif ! npm publish "./$tgz" --provenance --access public; then
+              # The registry can finish a publish after the client has given up: npm then fails
+              # with 409 "Cannot publish over previously staged version" and the version appears
+              # within a minute (0.18.3, every package). Carry on only when the registry holds
+              # exactly this tarball, with provenance; anything else fails the release as before.
+              want="$(sha1sum "$tgz" | cut -d' ' -f1)"
+              got=""
+              for _ in $(seq 1 20); do
+                got="$(npm view "$name@$version" dist.shasum 2>/dev/null || true)"
+                [ -n "$got" ] && break
+                sleep 15
+              done
+              prov="$(npm view "$name@$version" dist.attestations.provenance.predicateType 2>/dev/null || true)"
+              if [ "$got" != "$want" ] || [ -z "$prov" ]; then
+                echo "::error::$name@$version: publish failed and the registry has shasum '${got:-none}' (want $want), provenance '${prov:-none}'"
+                exit 1
+              fi
+              echo "::warning::$name@$version: npm publish reported an error, but the registry has this tarball (sha1 $got) with provenance"
             fi
           done < order.txt
 
